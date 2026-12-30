@@ -25,7 +25,8 @@ button:focus-visible,select:focus-visible{outline:3px solid #3b82f6;outline-offs
 button:disabled{opacity:.4;cursor:default}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:12px;font-size:13px;color:var(--mute);line-height:1.8}
 .hint{font-size:12px;color:var(--mute);margin:12px 2px 0;line-height:1.6}
-#cv{-webkit-tap-highlight-color:transparent}
+*{touch-action:manipulation}
+#cv{-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
 [hidden]{display:none!important}
 #net{margin-top:0;margin-bottom:12px;font-size:15px;color:var(--ink)}
 #net p{margin:0 0 8px}#net .bar{margin-top:8px}
@@ -258,6 +259,9 @@ function cell(e){
   return x>=0&&y>=0&&x<N&&y<N?[x,y]:null;
 }
 cv.addEventListener('pointermove',e=>{hover=e.pointerType==='mouse'?cell(e):null;draw()});
+// iPhone 快速點兩下會放大畫面，光靠 touch-action 擋不住；落子用 pointerdown，不受影響
+cv.addEventListener('touchend',e=>{if(e.cancelable)e.preventDefault()},{passive:false});
+document.addEventListener('dblclick',e=>e.preventDefault());
 cv.addEventListener('pointerleave',()=>{hover=null;draw()});
 cv.addEventListener('pointerdown',e=>{
   if(over||busy||isAI()||(isNet()&&!myTurn()))return;
