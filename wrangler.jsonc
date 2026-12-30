@@ -1,0 +1,10 @@
+{
+  // 忘憂園連線站：房間（Durable Object）＋ 測試頁（public）
+  "name": "carefree-online",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "assets": { "directory": "./public", "run_worker_first": ["/api/*", "/ws/*"] },
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }]
+}
