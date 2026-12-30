@@ -16,6 +16,9 @@ button:disabled{opacity:.4;cursor:default}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 *{touch-action:manipulation}
 </style>
+<script src="net-config.js"></script>
+<script src="net.js"></script>
+<script src="net-ui.js"></script>
 </head>
 <body>
 <style>
@@ -56,6 +59,7 @@ main{max-width:1160px;margin:auto;padding:0 16px 40px;display:grid;gap:20px 36px
 </style>
 <main>
   <section class="table" aria-label="棋盤">
+    <div id="netbox" hidden></div>
     <div class="seat" id="seat-top"><strong></strong><span class="cap"></span></div>
     <div id="stage">
       <svg id="board" tabindex="0" role="application" aria-label="棋盤，可用方向鍵移動、Enter 選子或落子"></svg>
@@ -72,6 +76,8 @@ aside{display:flex;flex-direction:column;gap:18px}
 .acts button:hover:enabled{background:#fff3cf}
 .acts #new,.acts #new:hover{background:var(--red);color:#fff}
 .set{display:grid;gap:8px}
+#netbox{width:100%;max-width:680px}
+#oppl{display:flex;align-items:center;gap:8px}
 .set label{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .set select{background:var(--deep);padding:0 12px;width:180px}
 h2{font:700 20px/1.2 var(--kai);margin:0 0 6px}
@@ -90,7 +96,7 @@ details ul{margin:0;padding-left:20px;font-size:15px}
       <button id="turn">翻轉棋盤</button><button id="snd"></button>
     </div>
     <div class="set">
-      <label>對手<select id="opp"><option value="ai">電腦</option><option value="two">兩人同機</option></select></label>
+      <label><span id="oppl">對手</span><select id="opp"><option value="ai">電腦</option><option value="two">兩人同機</option><option value="net">連線對戰</option></select></label>
       <label>電腦棋力<select id="lv"><option value="0">初學</option><option value="1">普通</option><option value="2">高手</option></select></label>
       <label>先後手<select id="first"><option value="0">我先走</option><option value="1">電腦先走</option></select></label>
     </div>
@@ -289,6 +295,9 @@ const RULES={big:['紅方先走，吃掉或困死對方將帥者勝；無子可�
 small:['32 子蓋住打散。輪到你時，翻一子、走一格或吃子，三選一。','第一手翻出的顏色就是先手的顏色。','大吃小、同級互吃：帥＞仕＞相＞俥＞傌＞炮＞兵；但兵可吃將帥，將帥不能吃兵。','炮平時走一格，吃子要隔一子跳吃，任何已翻開的敵子都能吃。','吃光對方，或讓對方無棋可走就贏。連續 50 手沒翻子也沒吃子判和。']};
 const store={get(){try{return JSON.parse(localStorage.getItem('xq-bigsmall'))}catch{return null}},set(v){try{localStorage.setItem('xq-bigsmall',JSON.stringify(v))}catch{}}};
 let S,sel=-1,hintM=null,cur=-1,busy=false,job=0,closed=false,anim=null;
+/* 連線對戰：盤面由中間站傳來，另外放，不會蓋掉和電腦下到一半的棋 */
+let NU=null,netG=null;
+const net=()=>!!NU&&S.opp==='net';
 
 function fresh(mode,me){
   const g={mode,me,turn:0,last:null,log:[],hist:[],keys:[],quiet:0,over:null,scored:false,flip:false};
@@ -296,7 +305,7 @@ function fresh(mode,me){
   const a=[];[1,-1].forEach(s=>[1,2,2,3,3,4,4,5,5,6,6,7,7,7,7,7].forEach(t=>a.push(s*t)));
   for(let i=31;i;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}
   return Object.assign(g,{b:a,up:Array(32).fill(0),col:[0,0]})}
-const G=()=>S.g[S.mode],big=()=>S.mode==='big',W=()=>big()?90:32;
+const G=()=>net()?netG:S.g[S.mode],big=()=>G().mode==='big',W=()=>big()?90:32;
 const view=g=>g.mode==='big'?g.b:g.b.map((p,i)=>p&&!g.up[i]?99:p);
 const aiTurn=()=>S.opp==='ai'&&!G().over&&G().turn!==G().me;
 const side=g=>g.col[g.turn];
@@ -317,6 +326,7 @@ const sq=i=>'甲乙丙丁'[i>>3]+((i&7)+1);
 
 /* 走一步 */
 function play(m){
+  if(net()){const g=G();if(NU.act({a:'mv',m,n:g.log.length})){sel=-1;draw()}return}
   const g=G(),n=W(),f=m/n|0,t=m%n,pl=g.turn;
   g.hist.push(JSON.stringify([g.b,g.up,g.col,g.turn,g.last,g.quiet]));
   g.keys.push(key(g));let q=0,txt,chk=false;
@@ -370,7 +380,7 @@ function clack(q){if(!S.snd)return;try{
 
 /* 畫面 */
 const tallQ=matchMedia('(max-width:620px)'),calm=matchMedia('(prefers-reduced-motion:reduce)');
-const flipped=()=>big()&&((S.opp==='ai'&&G().me===1)!==G().flip);
+const flipped=()=>big()&&((S.opp!=='two'&&G().me===1)!==G().flip);
 function grid(i){if(big()){let r=i/9|0,c=i%9;return flipped()?[8-c,9-r]:[c,r]}const r=i>>3,c=i&7,x=tallQ.matches?[r,c]:[c,r];return G().flip?(tallQ.matches?[3-x[0],7-x[1]]:[7-x[0],3-x[1]]):x}
 const dims=()=>big()?[9,10]:tallQ.matches?[4,8]:[8,4];
 const xy=i=>grid(i).map(v=>v*100+50);
@@ -413,28 +423,32 @@ function draw(){
       else{const p=xy(a.f),q=xy(a.t);n.parentNode.parentNode.append(n.parentNode);n.animate([{transform:`translate(${p[0]-q[0]}px,${p[1]-q[1]}px)`},{transform:'none'}],{duration:240,easing:'ease-out'})}}}
   anim=null;
   /* 座位 */
-  const bot=S.opp==='ai'?g.me:B&&flipped()?1:0;
-  const name=p=>{const c=g.col[p],who=S.opp==='ai'?(p===g.me?'你':'電腦'):B?'':p?'後手':'先手',cl=c?(c>0?'紅方':'黑方'):'未定色';return who?`${who}・${cl}`:cl};
+  const bot=S.opp!=='two'?g.me:B&&flipped()?1:0;
+  const name=p=>{const c=g.col[p],who=net()?(p===g.me?'你':NU.full()?NU.nameOf(1-NU.r.you)+(NU.off(1-NU.r.you)?'（離線）':''):'對方'):S.opp==='ai'?(p===g.me?'你':'電腦'):B?'':p?'後手':'先手',cl=c?(c>0?'紅方':'黑方'):'未定色';return who?`${who}・${cl}`:cl};
   for(const[id,p]of[['seat-top',1-bot],['seat-bot',bot]]){const s=$(id);s.classList.toggle('on',!g.over&&g.turn===p);s.querySelector('strong').textContent=name(p)+(B&&!g.over&&g.turn===p&&g.log.at(-1)?.chk?'　被將軍！':'');
     s.querySelector('.cap').innerHTML=g.log.filter(l=>l.q&&l.pl===p).map(l=>l.q).sort((a,b)=>Math.abs(a)-Math.abs(b)).map(q=>`<i class="${q>0?'r':''}">${ch(q)}</i>`).join('')}
   /* 訊息 */
-  const chk=B&&!g.over&&g.log.at(-1)?.chk,me=S.opp==='ai'&&g.turn===g.me;
-  const win=g.over&&(g.over.w<0?'和局':S.opp==='ai'?(g.over.w===g.me?'你贏了':'電腦贏了'):name(g.over.w)+'勝');
-  $('msg').textContent=g.over?`${win}：${g.over.why}`:(chk?'將軍！':'')+(busy&&aiTurn()?'電腦思考中…':busy?'想一下提示…':hintM!=null?'建議走紅框這一步':me?(!B&&!g.col[0]?'請翻開第一子':'輪到你了'):`輪到${name(g.turn)}`);
+  const chk=B&&!g.over&&g.log.at(-1)?.chk,me=S.opp!=='two'&&g.turn===g.me;
+  const win=g.over&&(g.over.w<0?'和局':S.opp!=='two'?(g.over.w===g.me?'你贏了':net()?'對方贏了':'電腦贏了'):name(g.over.w)+'勝');
+  const why=g.over&&(g.over.why==='resign'?(g.over.w===g.me?'對方認輸':'你認輸了'):g.over.why),wait=net()&&(NU.status()||(NU.sent?'送出中…':''));
+  $('msg').textContent=wait?wait:g.over?`${win}：${why}`:(chk?'將軍！':'')+(busy&&aiTurn()?'電腦思考中…':busy?'想一下提示…':hintM!=null?'建議走紅框這一步':me?(!B&&!g.col[0]?'請翻開第一子':'輪到你了'):`輪到${name(g.turn)}`);
   $('msg').className=chk||g.over?'hot':'';
-  $('end').hidden=!g.over||closed;if(g.over){$('end-t').textContent=win;$('end-w').textContent=g.over.why}
+  $('end').hidden=!g.over||closed;if(g.over){$('end-t').textContent=win;$('end-w').textContent=why}
+  $('again').textContent=net()&&NU.voted()?'等對方按再來一局':'再來一局';$('again').disabled=net()&&NU.voted();
   /* 控制項 */
   $('tab-big').setAttribute('aria-pressed',B);$('tab-small').setAttribute('aria-pressed',!B);
   $('undo').disabled=!canUndo();$('hint').disabled=!!g.over||busy||aiTurn();$('resign').disabled=!!g.over||!g.log.length;
   $('snd').textContent=S.snd?'聲音：開':'聲音：關';
   $('opp').value=S.opp;$('lv').value=S.lv;$('first').value=S.first;$('lv').disabled=false;$('first').disabled=S.opp==='two';
-  const c=S.score[S.mode];$('score').textContent=`對電腦戰績（${B?'大盤':'小盤'}）：${c[0]} 勝 ${c[1]} 敗 ${c[2]} 和`;
+  const on=net(),c=(on?S.net:S.score)[g.mode];for(const k of['new','undo','hint','resign'])$(k).style.display=on?'none':'';
+  for(const k of['lv','first'])$(k).parentNode.style.display=on?'none':'';$('netbox').hidden=!on;$('tab-big').disabled=$('tab-small').disabled=on&&!!(NU.r||NU.line);
+  $('score').textContent=`${on?'連線':'對電腦'}戰績（${B?'大盤':'小盤'}）：${c[0]} 勝 ${c[1]} 敗 ${c[2]} 和`;
   $('log').innerHTML=g.log.length?g.log.map((l,i)=>`<li>${i+1}. ${l.t}</li>`).join(''):'<li class="none">還沒開始走</li>';$('log').scrollTop=1e6;
   $('rules').innerHTML=RULES[S.mode].map(r=>`<li>${r}</li>`).join('')}
 
 /* 操作 */
 function tap(i){
-  const g=G();if(i<0||g.over||busy||aiTurn())return;
+  const g=G();if(i<0||g.over||busy||aiTurn()||(net()&&(!NU.ready()||g.turn!==g.me)))return;
   const p=view(g)[i],n=W(),s=side(g);
   if(sel>=0&&sel!==i&&movesFrom(sel).includes(i))return play(sel*n+i);
   if(p===99)return play(i*n+i);
@@ -463,17 +477,34 @@ function sure(b,ask,fn){const t=b.textContent;let k;b.addEventListener('click',(
   b.textContent=ask;k=setTimeout(()=>{k=0;b.textContent=t},2500)})}
 sure($('new'),'確定重開？',restart);
 sure($('resign'),'確定認輸？',()=>{const g=G();if(g.over||!g.log.length)return;stop();const p=S.opp==='ai'?g.me:g.turn;g.over={w:1-p,why:S.opp==='ai'?'你認輸了':'對方認輸'};closed=false;commit()});
-$('again').onclick=restart;$('look').onclick=()=>{closed=true;draw()};$('undo').onclick=undo;
+$('again').onclick=()=>net()?NU.again():restart();$('look').onclick=()=>{closed=true;draw()};$('undo').onclick=undo;
 $('hint').onclick=()=>{busy=true;sel=-1;draw();ask(m=>{busy=false;hintM=m;draw()})};
 $('turn').onclick=()=>{G().flip=!G().flip;store.set(S);draw()};
+function netFresh(){netG={...fresh(S.mode,0),up:Array(32).fill(0),col:S.mode==='big'?[1,-1]:[0,0]};sel=-1;hintM=null;cur=-1;closed=false}
 $('snd').onclick=()=>{S.snd=!S.snd;store.set(S);draw();clack(0)};
 $('lv').onchange=e=>{S.lv=e.target.value;store.set(S)};
-$('opp').onchange=e=>{stop();S.opp=e.target.value;sel=-1;hintM=null;if(!G().log.length)restart();else commit()};
+$('opp').onchange=e=>{stop();const was=net();S.opp=e.target.value;sel=-1;hintM=null;if(was)NU.pause();if(net()){netFresh();store.set(S);draw();NU.enter();return}if(!G().log.length)restart();else commit()};
 $('first').onchange=e=>{S.first=e.target.value;if(!G().log.length)restart();else{store.set(S);$('msg').textContent='先後手下一局生效'}};
-for(const m of['big','small'])$('tab-'+m).onclick=()=>{if(S.mode===m)return;stop();S.mode=m;sel=-1;hintM=null;cur=-1;closed=false;commit()};
+for(const m of['big','small'])$('tab-'+m).onclick=()=>{if(S.mode===m)return;stop();S.mode=m;if(net()){netFresh();store.set(S);return draw()}sel=-1;hintM=null;cur=-1;closed=false;commit()};
+if(window.NetUI&&NetUI.on)NU=NetUI($('netbox'),{game:'xiangqi',title:'象棋',page:'g-xiangqi.html',opt:()=>S.mode,optName:r=>r.opt==='big'?'大盤（明棋）':'小盤（暗棋）',
+  place(play){const b=$('netbox'),to=play?$('msg'):$('seat-top');if(play?b.previousElementSibling!==to:b.nextElementSibling!==to)play?to.after(b):to.before(b)},
+  dot:i=>{const c=netG.col[(i+(netG.first||0))%2];return c?(c>0?'#c4230c':'#1d1a17'):''},over:()=>!!netG.over,
+  onReset(){netFresh();draw()},onLine(){draw()},onInvite(){$('opp').value='net';$('opp').onchange({target:$('opp')})},
+  onRoom(r){
+    const old=netG,g=r.state,same=old.made===r.made&&old.round===r.round,moved=same&&g.log.length===old.log.length+1;
+    Object.assign(g,{me:(r.you+g.first)%2,hist:[],keys:[],flip:same?old.flip:false,made:r.made,round:r.round});netG=g;S.mode=g.mode;
+    if(!same){cur=-1;closed=false}
+    if(!same||moved||g.over)sel=-1;if(g.over&&!old.over)closed=false;
+    if(moved){const l=g.log.at(-1);anim={f:g.last[0],t:g.last[1],q:l.q};clack(l.q)}
+    const k=[r.code,r.made,r.round].join('-');if(g.over&&S.netLast!==k){S.netLast=k;S.net[g.mode][g.over.w<0?2:g.over.w===g.me?0:1]++}
+    store.set(S);draw()}});
+else $('opp').querySelector('[value=net]').remove();
+if(NU)$('oppl').append(NetHelp('把「對手」改成「連線對戰」，上面選大盤或小盤。',['大盤或小盤由開房間的人決定。','每局交換先手，連線時不能悔棋。']));
 tallQ.addEventListener('change',draw);
 
-const boot=d=>{S=(d&&d.g?d:store.get())||{mode:'big',opp:'ai',lv:'1',first:'0',snd:true,score:{big:[0,0,0],small:[0,0,0]},g:{big:fresh('big',0),small:fresh('small',0)}};commit()};
+const boot=d=>{S=(d&&d.g?d:store.get())||{mode:'big',opp:'ai',lv:'1',first:'0',snd:true,score:{big:[0,0,0],small:[0,0,0]},g:{big:fresh('big',0),small:fresh('small',0)}};S.net??={big:[0,0,0],small:[0,0,0]};
+  if(NU&&NetUI.invited())S.opp='net';if(!NU&&S.opp==='net')S.opp='ai';
+  if(net()){netFresh();store.set(S);draw();NU.enter()}else commit()};
 boot();
 }
 </script>

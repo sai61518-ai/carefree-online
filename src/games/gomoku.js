@@ -1,7 +1,7 @@
 // 五子棋規則。state = { first:先下的座位, moves:[格子編號 0–224], over:null|{ w:贏家座位或 -1, why } }
 const N = 15;
 export default {
-  seats: 2,
+  seats: () => 2,
   // round 從 1 開始；每局交換先手
   init: round => ({ first: (round - 1) % 2, moves: [], over: null }),
   // 不合規則就回傳 false，狀態不變

@@ -47,6 +47,8 @@ aside{display:flex;flex-direction:column;gap:14px;justify-content:center}
 .acts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .acts button{background:var(--card);font-weight:700;padding:0}
 .set{display:grid;gap:8px}
+#netbox{margin-bottom:10px}aside #netbox{margin:0}
+#oppl{display:flex;align-items:center;gap:8px}
 .set label{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .set span{display:flex;align-items:center;gap:8px}.set span svg{width:22px;height:22px}
 .set select{background:var(--card);padding:0 12px;width:170px;font-size:16px}
@@ -55,6 +57,9 @@ details{border-top:1px solid #43200a44;padding-top:4px}summary{cursor:pointer;mi
 details ul{margin:0;padding-left:20px;font-size:15px}
 *{touch-action:manipulation}
 </style>
+<script src="net-config.js"></script>
+<script src="net.js"></script>
+<script src="net-ui.js"></script>
 </head>
 <body>
 <header>
@@ -63,6 +68,7 @@ details ul{margin:0;padding-left:20px;font-size:15px}
 </header>
 <main>
   <section class="table" aria-label="棋盤">
+    <div id="netbox" hidden></div>
     <div id="seats"></div>
     <div id="stage">
       <svg id="board" viewBox="-690 -795 1380 1612" tabindex="0" role="application" aria-label="跳棋棋盤，可用方向鍵移動、Enter 選珠子或落子">
@@ -81,6 +87,7 @@ details ul{margin:0;padding-left:20px;font-size:15px}
     <p id="msg" aria-live="polite"></p>
     <div class="acts"><button id="undo">悔棋</button><button id="hint">提示</button><button id="snd"></button><button id="new" class="go">新局</button></div>
     <div class="set">
+      <label><span id="oppl">玩法</span><select id="opp"><option value="here">這台手機玩</option><option value="net">連線對戰</option></select></label>
       <div class="set" id="who"></div>
       <label>電腦棋力<select id="lv"><option value="0">初學</option><option value="1">普通</option><option value="2">高手</option></select></label>
       <label>誰先走<select id="first"><option value="0">紅色先走</option><option value="1">隨機</option></select></label>
@@ -172,8 +179,13 @@ let S={n:2,lv:'1',first:'0',snd:true,who:{},score:{},g:{}};
 {const d=store.get();if(d&&d.g)S={...S,...d}}
 for(const n of[2,3,4,6]){S.who[n]??=E.SEATS[n].map((_,i)=>i?'ai':'me');S.score[n]??=[0,0];if(S.g[n]?.o?.length!==121)S.g[n]=fresh(n)}
 let sel=-1,dests=[],cur=-1,tip=null,run=0,busy=false,closed=false,moving=null;
-const G=()=>S.g[S.n],seats=()=>E.SEATS[S.n],kind=s=>S.who[S.n][seats().indexOf(s)],humans=()=>seats().filter(s=>kind(s)==='me');
+/* 連線對戰：盤面由中間站傳來，另外放，不會蓋掉和電腦下到一半的棋 */
+let NU=null,netG=null;
+const net=()=>!!NU&&S.opp==='net',N=()=>net()?netG.n:S.n;
+const G=()=>net()?netG:S.g[S.n],seats=()=>E.SEATS[N()],kind=s=>net()?(s===netG.me?'me':'net'):S.who[S.n][seats().indexOf(s)],humans=()=>seats().filter(s=>kind(s)==='me');
 const name=s=>humans().length===1&&kind(s)==='me'?'你':COL[s]+'色';
+/* 顏色 → 座位 */
+const seatOf=s=>(seats().indexOf(s)-netG.first+netG.n)%netG.n;
 const ball=s=>`<svg viewBox="-46 -46 92 92" aria-hidden="true"><use href="#m${s}"/></svg>`;
 
 /* 棋盤與珠子的圖 */
@@ -199,7 +211,7 @@ let ac;function clack(k=0){if(!S.snd)return;try{ac??=new(window.AudioContext||wi
 
 const line=(p,c,w,x='')=>`<path d="M${p.map(i=>XY[i]).join('L')}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${x}/>`;
 function draw(){
-  const g=G(),mine=!g.over&&!busy&&kind(g.turn)==='me',last=g.log.at(-1);
+  const g=G(),mine=!net()&&!g.over&&!busy&&kind(g.turn)==='me',last=net()?g.last:g.log.at(-1);
   $('trail').innerHTML=last&&!tip?line(last.p,'#fff',30,'opacity=".6"')+line(last.p,HEX[last.s],10,'opacity=".8"'):'';
   $('pieces').innerHTML=g.o.map((s,i)=>s<0?'':`<use href="#m${s}" id="b${i}" transform="translate(${XY[i]})${i===sel?' scale(1.18)':''}"/>`).join('');
   let h='';
@@ -207,18 +219,22 @@ function draw(){
   if(sel>=0)h+=`<circle cx="${XY[sel][0]}" cy="${XY[sel][1]}" r="55" fill="none" stroke="#fff" stroke-width="9"/>`+dests.map(i=>`<circle cx="${XY[i][0]}" cy="${XY[i][1]}" r="31" fill="#fff" stroke="${HEX[g.turn]==='#f1ede2'?'#43200a':HEX[g.turn]}" stroke-width="13"/>`).join('');
   if(cur>=0&&document.activeElement===$('board')&&keys)h+=`<circle cx="${XY[cur][0]}" cy="${XY[cur][1]}" r="58" fill="none" stroke="#43200a" stroke-width="8" stroke-dasharray="20 14"/>`;
   $('marks').innerHTML=h;$('board').classList.toggle('keys',keys);
-  $('seats').className=S.n>2?'many':'';
-  $('seats').innerHTML=seats().map(s=>{const r=g.rank.indexOf(s);return`<div class="${!g.over&&s===g.turn?'on':''}">${ball(s)}<b>${kind(s)==='ai'?(S.n>4?COL[s]:COL[s]+'・電腦'):name(s)}</b><small>${r>=0?`第 ${r+1} 名`:`到家 ${E.inGoal(g.o,s)}`}</small></div>`}).join('');
+  $('seats').className=N()>2?'many':'';
+  $('seats').innerHTML=seats().map(s=>{const r=g.rank.indexOf(s);return`<div class="${!g.over&&s===g.turn?'on':''}">${ball(s)}<b>${kind(s)==='ai'?(S.n>4?COL[s]:COL[s]+'・電腦'):name(s)}</b><small>${r>=0?`第 ${r+1} 名`:g.out?.includes(s)?'已退出':`到家 ${E.inGoal(g.o,s)}`}</small></div>`}).join('');
   const fin=last?.fin&&!g.over?`${name(last.s)}第 ${g.rank.length} 名！`:'';
-  $('msg').textContent=g.over?title():fin+(busy==='hint'?'想一下…':tip?'建議這樣走':kind(g.turn)==='ai'?`${COL[g.turn]}色電腦思考中…`:sel>=0?(dests.length?'點亮起來的位置':'這顆現在動不了，換一顆'):!g.log.length&&g.turn===0?'點一顆紅珠，走到正對面的角':humans().length===1?'輪到你了':`輪到${COL[g.turn]}色`);
-  for(const n of[2,3,4,6])$('n'+n).setAttribute('aria-pressed',n===S.n);
-  $('undo').disabled=g.over||busy==='move'||!g.log.some(l=>kind(l.s)==='me');$('hint').disabled=!mine;
+  const wait=net()&&(NU.status()||(NU.sent?'送出中…':''));
+  $('msg').textContent=wait?wait:g.over?title():fin+(busy==='hint'?'想一下…':tip?'建議這樣走':kind(g.turn)==='ai'?`${COL[g.turn]}色電腦思考中…`:kind(g.turn)==='net'?`輪到 ${NU.nameOf(seatOf(g.turn))}（${COL[g.turn]}色）${NU.off(seatOf(g.turn))?'，離線了，等他回來':''}`:sel>=0?(dests.length?'點亮起來的位置':'這顆現在動不了，換一顆'):!(net()?g.k:g.log.length)&&g.turn===0?'點一顆紅珠，走到正對面的角':humans().length===1?'輪到你了':`輪到${COL[g.turn]}色`);
+  for(const n of[2,3,4,6])$('n'+n).setAttribute('aria-pressed',n===N());
+  const on=net();for(const n of[2,3,4,6])$('n'+n).disabled=on&&!!(NU.r||NU.line);
+  for(const k of['undo','hint','new'])$(k).style.display=on?'none':'';$('who').style.display=on?'none':'';for(const k of['lv','first'])$(k).parentNode.style.display=on?'none':'';
+  $('netbox').hidden=!on;$('opp').value=on?'net':'here';$('again').textContent=on&&NU.voted()?'等其他人按再來一局':'再來一局';$('again').disabled=on&&NU.voted();
+  $('undo').disabled=on||g.over||busy==='move'||!g.log.some(l=>kind(l.s)==='me');$('hint').disabled=!mine;
   $('snd').textContent=S.snd?'聲音開':'聲音關';$('lv').value=S.lv;$('first').value=S.first;
-  const c=S.score[S.n];$('score').textContent=`一人對電腦戰績（${S.n} 人局）：玩 ${c[0]} 局，拿第一 ${c[1]} 次`;
+  const c=on?S.net[g.n]:S.score[S.n];$('score').textContent=on?`連線戰績（${g.n} 人局）：玩 ${c[0]} 局，拿第一 ${c[1]} 次`:`一人對電腦戰績（${S.n} 人局）：玩 ${c[0]} 局，拿第一 ${c[1]} 次`;
   $('end').hidden=!g.over||closed;
   if(g.over){$('end-t').textContent=title();const rest=seats().filter(s=>!g.rank.includes(s)).sort((a,b)=>E.inGoal(g.o,b)-E.inGoal(g.o,a));
     $('end-r').innerHTML=g.rank.map((s,i)=>`<li>${ball(s)}第 ${i+1} 名　${name(s)}</li>`).join('')+rest.map(s=>`<li>${ball(s)}未走完　${name(s)}（到家 ${E.inGoal(g.o,s)}）</li>`).join('')}}
-function title(){const g=G(),h=humans();if(h.length===1){const r=g.rank.indexOf(h[0]);return r===0?'你贏了！':r>0?`你是第 ${r+1} 名`:S.n===2?'電腦贏了':'這局結束'}return`${COL[g.rank[0]]}色獲勝！`}
+function title(){const g=G(),h=humans();if(h.length===1){const r=g.rank.indexOf(h[0]);return r===0?'你贏了！':r>0?`你是第 ${r+1} 名`:N()===2?(net()?'對方贏了':'電腦贏了'):'這局結束'}return`${COL[g.rank[0]]}色獲勝！`}
 function who(){$('who').innerHTML=seats().map((s,i)=>`<label><span>${ball(s)}${COL[s]}色</span><select id="w${i}"><option value="me">真人</option><option value="ai">電腦</option></select></label>`).join('');
   seats().forEach((s,i)=>{const e=$('w'+i);e.value=S.who[S.n][i];e.onchange=()=>{S.who[S.n][i]=e.value;go()}})}
 
@@ -238,6 +254,8 @@ function move(i,to){
       if(left===1)g.rank.push(seats().find(x=>!g.rank.includes(x)));
       g.over=true;closed=false;if(h.length===1){S.score[S.n][0]++;if(g.rank[0]===h[0])S.score[S.n][1]++}}}
   if(!g.over)next(g);store.set();
+  slide(el,p)}
+function slide(el,p){const i=p[0],to=p.at(-1);
   if(calm.matches||!el||document.hidden){clack();return go()}
   busy='move';const me=run;$('marks').innerHTML='';$('trail').innerHTML='';$('undo').disabled=$('hint').disabled=true;$('pieces').append(el);
   const hop=p.length>2||!E.NB[i].includes(to),T=hop?Math.max(130,Math.min(230,1100/(p.length-1))):170;let t0=0,k=0;
@@ -248,6 +266,7 @@ function move(i,to){
   requestAnimationFrame(step)}
 function tap(i){
   const g=G();if(i<0||g.over||busy||kind(g.turn)!=='me')return;
+  if(net()){if(!NU.ready())return;if(sel>=0&&dests.includes(i)){if(NU.act({a:'mv',i:sel,to:i,k:g.k})){sel=-1;dests=[];draw()}return}}
   if(sel>=0&&dests.includes(i))return move(sel,i);
   tip=null;if(g.o[i]===g.turn&&i!==sel){sel=i;dests=E.reach(g.o,i)}else{sel=-1;dests=[]}draw()}
 let keys=false;
@@ -269,11 +288,33 @@ $('hint').onclick=()=>{sel=-1;dests=[];tip=null;busy='hint';draw();const me=run;
 $('snd').onclick=()=>{S.snd=!S.snd;store.set();$('snd').textContent=S.snd?'聲音開':'聲音關';clack()};
 const restart=()=>{S.g[S.n]=fresh(S.n);closed=false;go()};
 let ask=0;$('new').onclick=()=>{const g=G(),b=$('new');if(!ask&&g.log.length&&!g.over){b.textContent='確定？';ask=setTimeout(()=>{ask=0;b.textContent='新局'},2500);return}clearTimeout(ask);ask=0;b.textContent='新局';restart()};
-$('again').onclick=restart;$('look').onclick=()=>{closed=true;draw()};
+$('again').onclick=()=>net()?NU.again():restart();$('look').onclick=()=>{closed=true;draw()};
 $('lv').onchange=e=>{S.lv=e.target.value;store.set()};
 $('first').onchange=e=>{S.first=e.target.value;if(!G().log.length)restart();else store.set()};
-for(const n of[2,3,4,6])$('n'+n).onclick=()=>{if(S.n===n)return;S.n=n;closed=false;cur=-1;base();who();go()};
-base();who();go();
+for(const n of[2,3,4,6])$('n'+n).onclick=()=>{if(S.n===n)return;S.n=n;closed=false;cur=-1;if(net())netFresh();base();who();go()};
+function netFresh(){netG={n:S.n,o:E.start(S.n),turn:0,k:0,last:null,rank:[],out:[],over:false,log:[],me:0,first:0};closed=false;cur=-1}
+if(window.NetUI&&NetUI.on)NU=NetUI($('netbox'),{game:'tiaoqi',title:'跳棋',page:'g-tiaoqi.html',opt:()=>String(S.n),optName:r=>r.opt+' 人局',
+  place(play){const b=$('netbox'),to=play?$('msg'):$('seats');if(play?b.previousElementSibling!==to:b.nextElementSibling!==to)play?to.after(b):to.before(b)},
+  dot:i=>HEX[E.SEATS[netG.n][(i+netG.first)%netG.n]],over:()=>!!netG.over,turnSeat:()=>netG.over?-1:seatOf(netG.turn),
+  out:i=>netG.out.includes(seats()[(i+netG.first)%netG.n]),done:i=>netG.rank.includes(seats()[(i+netG.first)%netG.n]),
+  onReset(){netFresh();base();go()},onLine(){if(busy!=='move')draw()},onInvite(){$('opp').value='net';$('opp').onchange({target:$('opp')})},
+  onRoom(r){
+    const old=netG,g=r.state,same=old.made===r.made&&old.round===r.round,moved=same&&g.k===old.k+1;
+    Object.assign(g,{me:E.SEATS[g.n][(r.you+g.first)%g.n],log:[],made:r.made,round:r.round});
+    if(g.over&&!old.over)closed=false;if(!same)closed=false;
+    const el=moved?$('b'+g.last.p[0]):null;
+    const k=[r.code,r.made,r.round].join('-');if(g.over&&S.netLast!==k){S.netLast=k;S.net[g.n][0]++;if(g.rank[0]===g.me)S.net[g.n][1]++}
+    const size=old.n!==g.n;netG=g;S.n=g.n;if(size)base();
+    if(moved){idle();store.set();if(el)$('pieces').append(el);busy='move';$('marks').innerHTML='';$('trail').innerHTML='';slide(el,g.last.p)}
+    else if(same&&g.k===old.k){store.set();if(busy!=='move')draw()} // 只是有人上線、離線或投票，盤面不動
+    else go()}});
+else $('opp').querySelector('[value=net]').remove();
+S.net??={};for(const n of[2,3,4,6])S.net[n]??=[0,0];
+if(NU&&NetUI.invited())S.opp='net';if(!NU)S.opp='here';
+$('opp').onchange=e=>{const was=net();if(!was)idle();S.opp=e.target.value;if(was)NU.pause();closed=false;if(net()){netFresh();base();go();NU.enter()}else{base();who();go()}};
+if(NU)$('oppl').append(NetHelp('把棋盤下方的「玩法」改成「連線對戰」，最上面選幾個人玩。',['人數由開房間的人決定，要全部是真人，到齊才會開始。','每局輪流先走，連線時不能悔棋。','3 人以上有人離線超過 1 分鐘，輪到他時其他人可以按「跳過離線的人」。']));
+if(net())netFresh();
+base();who();go();if(net())NU.enter();
 }
 </script>
 </body>

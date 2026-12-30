@@ -1,4 +1,4 @@
-import { GAMES } from "./games/index.js";
+import { GAMES, optOf } from "./games/index.js";
 export { Room } from "./room.js";
 
 // 只接受忘憂園網站和這個站自己的網頁
@@ -30,7 +30,7 @@ export default {
       if (tooMany("n" + ip, 15)) return json({ err: "busy" }, 429);
       for (let i = 0; i < 6; i++) {
         const code = String(100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000);
-        if (await env.ROOMS.get(env.ROOMS.idFromName(m[1] + ":" + code)).create(m[1])) return json({ code });
+        if (await env.ROOMS.get(env.ROOMS.idFromName(m[1] + ":" + code)).create(m[1], optOf(m[1], url.searchParams.get("opt")))) return json({ code });
       }
       return json({ err: "busy" }, 503);
     }

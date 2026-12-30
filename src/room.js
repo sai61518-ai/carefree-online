@@ -3,7 +3,7 @@ import { GAMES } from "./games/index.js";
 
 const LIFE = 24 * 3600 * 1000;  // 沒有人動作多久後刪除
 const EMPTY = 10 * 60 * 1000;   // 開了房卻沒有人進來多久後刪除
-const MAX_MSG = 1000, MAX_SOCKETS = 12, PER_SEC = 15;
+const MAX_MSG = 1000, AWAY = 60 * 1000, MAX_SOCKETS = 16, PER_SEC = 15;
 
 const cleanName = s => [...String(s ?? "").replace(/[\p{C}\p{Z}\s]+/gu, " ").trim()].slice(0, 12).join("") || "玩家";
 
@@ -17,9 +17,9 @@ export class Room extends DurableObject {
   }
   get game() { return GAMES[this.r.game]; }
 
-  async create(game) {
+  async create(game, opt) {
     if (this.r) return false;
-    this.r = { game, made: Date.now(), round: 1, seats: Array(GAMES[game].seats).fill(null), again: [], state: GAMES[game].init(1) };
+    this.r = { game, opt, made: Date.now(), round: 1, seats: Array(GAMES[game].seats(opt)).fill(null), again: [], state: GAMES[game].init(1, opt) };
     await this.save(EMPTY);
     return true;
   }
@@ -67,18 +67,35 @@ export class Room extends DurableObject {
     if (m.t === "again") {
       if (!r.state.over || m.round !== r.round || !r.seats.every(Boolean) || r.again.includes(seat)) return this.tell(ws, seat);
       r.again.push(seat);
-      if (r.again.length === r.seats.length) this.next(r.round + 1);
+      if (r.seats.every((s, i) => s.gone || r.again.includes(i))) {
+        const gone = r.seats.some(s => s.gone);
+        r.seats = r.seats.map(s => s.gone ? null : s);
+        if (gone) { this.next(1); r.made = Date.now(); } else this.next(r.round + 1);
+      }
+      await this.save(); return this.all();
+    }
+    // 三人以上：輪到的人離線滿一分鐘，其他人可以跳過他（算他退出這局）
+    if (m.t === "skip") {
+      const s = this.game.turnSeat?.(r.state) ?? -1, p = r.seats[s];
+      if (r.seats.length < 3 || !r.seats.every(Boolean) || !p || m.round !== r.round || this.online().has(s) || !(now - (p.off ?? now) >= AWAY)) return this.tell(ws, seat);
+      this.game.act(r.state, s, { a: "resign" });
       await this.save(); return this.all();
     }
     if (m.t === "leave") {
-      r.seats[seat] = null;
+      const many = r.seats.length > 2 && r.seats.every(Boolean);
+      if (many) { // 其他人繼續玩完這局，位子先留著名字
+        this.game.act(r.state, seat, { a: "resign" });
+        r.seats[seat] = { id: null, name: r.seats[seat].name, gone: true };
+        r.again = r.again.filter(i => i !== seat);
+      } else r.seats[seat] = null;
       this.end(ws, "left");
-      if (!r.seats.some(Boolean)) return this.wipe("none");
+      if (!r.seats.some(s => s && !s.gone)) return this.wipe("none");
+      if (many) { await this.save(); return this.all(); }
       this.next(1); r.made = Date.now(); // 有人離開就重新等人，不留下半局
       await this.save(); return this.all();
     }
   }
-  next(round) { this.r.round = round; this.r.again = []; this.r.state = this.game.init(round); }
+  next(round) { this.r.round = round; this.r.again = []; this.r.state = this.game.init(round, this.r.opt); }
 
   async hello(ws, m) {
     const r = this.r;
@@ -91,21 +108,30 @@ export class Room extends DurableObject {
       r.seats[seat] = { id: m.id, name: cleanName(m.name) };
       await this.save();
     }
+    delete r.seats[seat].off;
     for (const o of this.ctx.getWebSockets()) if (o !== ws && this.seatOf(o) === seat) this.end(o, "moved");
     ws.serializeAttachment({ seat });
     this.all();
   }
 
   // 每次都送完整狀態（很小），漏接或重連都不會不同步。裝置代碼絕不送出去
+  online(gone) { return new Set(this.ctx.getWebSockets().filter(w => w !== gone && w.readyState === 1).map(w => this.seatOf(w))); }
   view(gone) {
-    const on = new Set(this.ctx.getWebSockets().filter(w => w !== gone && w.readyState === 1).map(w => this.seatOf(w))), r = this.r;
-    return { t: "room", made: r.made, round: r.round, again: r.again, state: r.state, seats: r.seats.map((s, i) => s && { name: s.name, on: on.has(i) }) };
+    const on = this.online(gone), r = this.r, state = this.game.view ? this.game.view(r.state) : r.state;
+    return { t: "room", opt: r.opt, made: r.made, round: r.round, again: r.again, state, seats: r.seats.map((s, i) => s && { name: s.name, on: on.has(i), gone: s.gone }) };
   }
   tell(ws, seat) { try { ws.send(JSON.stringify({ ...this.view(), you: seat })); } catch {} }
   all(gone) {
     const v = this.view(gone);
     for (const ws of this.ctx.getWebSockets()) { const you = this.seatOf(ws); if (ws !== gone && you >= 0) try { ws.send(JSON.stringify({ ...v, you })); } catch {} }
   }
-  webSocketClose(ws, code) { try { ws.close(code === 1006 || code === 1005 ? 1000 : code); } catch {} if (this.r && this.seatOf(ws) >= 0) this.all(ws); }
-  webSocketError(ws) { if (this.r && this.seatOf(ws) >= 0) this.all(ws); }
+  webSocketClose(ws, code) { try { ws.close(code === 1006 || code === 1005 ? 1000 : code); } catch {} return this.lost(ws); }
+  webSocketError(ws) { return this.lost(ws); }
+  async lost(ws) {
+    const seat = this.seatOf(ws);
+    if (!this.r || seat < 0) return;
+    const s = this.r.seats[seat];
+    if (s && !this.online(ws).has(seat)) { s.off = Date.now(); await this.ctx.storage.put("room", this.r); }
+    this.all(ws);
+  }
 }

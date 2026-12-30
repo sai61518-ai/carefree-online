@@ -33,8 +33,8 @@ window.Net={
   document.addEventListener("visibilitychange",wake);addEventListener("online",wake);addEventListener("pageshow",wake);
   const go=(c,b)=>{stop();code=c;back=b;want=true;tries=0;onLine("wait");dial()};
   return{
-   async create(){stop();onLine("wait");const me=epoch;let r;
-    try{const c=new AbortController(),t=setTimeout(()=>c.abort(),12000);r=await fetch(Net.url()+"/api/new/"+game,{method:"POST",signal:c.signal});r=await r.json();clearTimeout(t)}catch(e){r=null}
+   async create(opt){stop();onLine("wait");const me=epoch;let r;
+    try{const c=new AbortController(),t=setTimeout(()=>c.abort(),12000);r=await fetch(Net.url()+"/api/new/"+game+(opt?"?opt="+encodeURIComponent(opt):""),{method:"POST",signal:c.signal});r=await r.json();clearTimeout(t)}catch(e){r=null}
     if(me!==epoch)return;if(r&&/^\d{6}$/.test(r.code))go(r.code,false);else onEnd(r&&r.err==="busy"?"busy":"net")},
    join:c=>go(c,false),
    resume(){const c=read(KEY+game);if(!/^\d{6}$/.test(c||""))return false;go(c,true);return true},
