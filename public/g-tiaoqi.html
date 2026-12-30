@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>玻璃珠跳棋</title>
+<meta name="claude:search" content="跳棋遊戲（中國跳棋、六角跳棋、Chinese checkers）。2、3、4 或 6 人，每一家都可以選真人或電腦，電腦有三種棋力，也能多人同機輪流玩。有悔棋、提示、名次與戰績。畫面是淺鵝黃底色上的六角木棋盤與玻璃彈珠。">
+<link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@700&family=Noto+Sans+TC:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fff1b0;--card:#fffdf5;--ink:#43200a;--dim:#6b3d15;--red:#d9381e;--kai:"LXGW WenKai TC","BiauKai","DFKai-SB","KaiTi",serif}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100dvh;background:var(--bg);color:var(--ink);color-scheme:light;font:16px/1.5 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,select{font:inherit;color:inherit;min-height:44px;border:0;border-radius:8px;cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+header{display:flex;gap:12px 24px;align-items:center;justify-content:space-between;max-width:1060px;margin:auto;padding:12px 12px 8px}
+h1{font:700 clamp(32px,5vw,44px)/1.05 var(--kai);margin:0;flex:none}
+#tabs{display:flex;background:var(--card);border-radius:12px;padding:4px;flex:0 1 300px}
+#tabs button{flex:1;background:none;padding:0;color:var(--dim);font-weight:700}
+#tabs [aria-pressed=true]{background:var(--red);color:#fff}
+main{max-width:1060px;margin:auto;padding:0 12px 40px;display:grid;gap:14px 36px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:860px){main{grid-template-columns:minmax(0,1fr) 320px;padding-inline:16px}}
+.table{width:100%;max-width:600px;margin:auto}
+#seats{display:flex;gap:5px;margin-bottom:6px}
+#seats div{flex:1;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0 6px;padding:4px 2px;border-radius:10px;line-height:1.25;font-size:14px;text-align:center}
+#seats .on{background:var(--card);box-shadow:inset 0 0 0 2px var(--red)}
+#seats svg{width:20px;height:20px;flex:none}
+#seats b{white-space:nowrap}#seats small{font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}
+#seats.many small{flex-basis:100%}
+#stage{position:relative}
+#board{display:block;width:100%;height:auto;touch-action:manipulation;cursor:pointer;user-select:none;-webkit-user-select:none;border-radius:16px}
+#board:not(.keys){outline:none}
+@media(min-width:860px){.table{max-width:clamp(380px,calc((100dvh - 150px)*.856),640px)}}
+#end{position:absolute;inset:0;display:grid;place-content:center;padding:16px}
+#end[hidden]{display:none}
+#end>div{background:var(--card);border-radius:18px;padding:20px 24px;text-align:center;box-shadow:0 12px 30px #43200a77}
+#end h2{font:700 38px/1.1 var(--kai);margin:0 0 8px}
+#end ol{margin:0 0 14px;padding:0;list-style:none;display:grid;gap:4px;justify-content:center;text-align:left}
+#end li{display:flex;align-items:center;gap:8px}#end li svg{width:22px;height:22px}
+#end p{display:flex;gap:8px;margin:0;justify-content:center}
+#end button{padding:0 16px;font-weight:700}
+.go{background:var(--red)!important;color:#fff}
+.alt{background:#fbe39a}
+aside{display:flex;flex-direction:column;gap:14px;justify-content:center}
+#msg{margin:0;font:700 22px/1.3 var(--kai);text-align:center}
+@media(min-width:860px){#msg{text-align:left;font-size:26px;min-height:2.6em}}
+.acts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.acts button{background:var(--card);font-weight:700;padding:0}
+.set{display:grid;gap:8px}
+.set label{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.set span{display:flex;align-items:center;gap:8px}.set span svg{width:22px;height:22px}
+.set select{background:var(--card);padding:0 12px;width:170px;font-size:16px}
+#score{margin:0;color:var(--dim);font-size:15px}
+details{border-top:1px solid #43200a44;padding-top:4px}summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700}
+details ul{margin:0;padding-left:20px;font-size:15px}
+*{touch-action:manipulation}
+</style>
+</head>
+<body>
+<header>
+  <h1>跳棋</h1>
+  <div id="tabs" role="group" aria-label="人數"><button id="n2">2 人</button><button id="n3">3 人</button><button id="n4">4 人</button><button id="n6">6 人</button></div>
+</header>
+<main>
+  <section class="table" aria-label="棋盤">
+    <div id="seats"></div>
+    <div id="stage">
+      <svg id="board" viewBox="-690 -795 1380 1612" tabindex="0" role="application" aria-label="跳棋棋盤，可用方向鍵移動、Enter 選珠子或落子">
+        <defs>
+          <linearGradient id="wood" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f3cd8b"/><stop offset="1" stop-color="#dfa659"/></linearGradient>
+          <radialGradient id="shine" cx=".34" cy=".28" r=".75"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset=".3" stop-color="#fff" stop-opacity=".12"/><stop offset=".65" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".42"/></radialGradient>
+          <clipPath id="face"><path id="hex"/></clipPath>
+          <g id="marbles"></g>
+        </defs>
+        <g id="base"></g><g id="trail"></g><g id="pieces"></g><g id="marks"></g>
+      </svg>
+      <div id="end" hidden><div><h2 id="end-t"></h2><ol id="end-r"></ol><p><button class="go" id="again">再來一局</button><button class="alt" id="look">看棋盤</button></p></div></div>
+    </div>
+  </section>
+  <aside>
+    <p id="msg" aria-live="polite"></p>
+    <div class="acts"><button id="undo">悔棋</button><button id="hint">提示</button><button id="snd"></button><button id="new" class="go">新局</button></div>
+    <div class="set">
+      <div class="set" id="who"></div>
+      <label>電腦棋力<select id="lv"><option value="0">初學</option><option value="1">普通</option><option value="2">高手</option></select></label>
+      <label>誰先走<select id="first"><option value="0">紅色先走</option><option value="1">隨機</option></select></label>
+    </div>
+    <p id="score"></p>
+    <details><summary>規則</summary><ul>
+      <li>把自己的 10 顆珠子全部走到正對面的角，最快的人獲勝。</li>
+      <li>每次動一顆：走到旁邊的空格，或跳過緊鄰的一顆珠子，落在它正後方的空格。</li>
+      <li>跳完還能再跳就可以連續跳，誰的珠子都能當跳板，跳過的珠子不會被吃掉。</li>
+      <li>可以跳著經過別人的角，但不能停在那裡。</li>
+      <li>對手賴在你的終點不走時，只要終點 10 格全滿，而且至少 5 顆是你的，就算你走完。</li>
+      <li>3 人以上會繼續比名次，真人都走完就結束。</li>
+    </ul></details>
+  </aside>
+</main>
+<script>
+/*ENGINE*/
+function Engine(){
+  /* 121 格：六角座標 x+y+z=0；六個角依序是 下、左下、左上、上、右上、右下 */
+  const P=[],id={};
+  for(let z=-8;z<=8;z++)for(let x=-8;x<=8;x++){const y=-x-z,a=Math.min(x,y,z),b=Math.max(x,y,z);if(a>=-4||b<=4){id[x+','+z]=P.length;P.push([x,y,z])}}
+  const axis=[p=>p[2],p=>-p[0],p=>p[1],p=>-p[2],p=>p[0],p=>-p[1]],DIR=[[1,0],[0,1],[-1,1],[-1,0],[0,-1],[1,-1]];
+  const NB=P.map(p=>DIR.map(([a,b])=>id[(p[0]+a)+','+(p[2]+b)]??-1));
+  const corner=P.map(p=>axis.findIndex(f=>f(p)>4));
+  const home=axis.map((f,s)=>P.map((p,i)=>i).filter(i=>corner[i]===s));
+  const goal=s=>home[(s+3)%6];
+  const ok=(s,i)=>corner[i]<0||corner[i]===s||corner[i]===(s+3)%6;
+  const dist=(i,j)=>Math.max(Math.abs(P[i][0]-P[j][0]),Math.abs(P[i][1]-P[j][1]),Math.abs(P[i][2]-P[j][2]));
+  const COST=axis.map((f,s)=>P.map((p,i)=>{const d=8+f(p),o=p.filter((_,k)=>k!==[2,0,1,2,0,1][s]);return d+.06*d*d+(d>3?.1*Math.abs(o[0]-o[1]):0)}));
+  const SEATS={2:[0,3],3:[0,2,4],4:[0,1,3,4],6:[0,1,2,3,4,5]};
+  const start=n=>{const o=Array(121).fill(-1);for(const s of SEATS[n])for(const i of home[s])o[i]=s;return o};
+  /* 一顆珠子能到的格子；from 記錄從哪一格過來，用來還原路線 */
+  function reach(o,i,from){
+    const s=o[i],out=[],seen=new Set([i]),q=[i];o[i]=-1;
+    while(q.length){const a=q.pop();for(let d=0;d<6;d++){const m=NB[a][d];if(m<0||o[m]<0)continue;const b=NB[m][d];
+      if(b<0||o[b]>=0||seen.has(b))continue;seen.add(b);if(from)from[b]=a;q.push(b);if(ok(s,b))out.push(b)}}
+    for(const b of NB[i])if(b>=0&&o[b]<0&&!seen.has(b)&&ok(s,b)){if(from)from[b]=i;out.push(b)}
+    o[i]=s;return out}
+  function path(o,i,to){
+    /* 廣度優先找最短的跳法 */
+    if(NB[i].includes(to))return[i,to];
+    const s=o[i],from={[i]:-1},q=[i];o[i]=-1;
+    for(const a of q){if(a===to)break;for(let d=0;d<6;d++){const m=NB[a][d];if(m<0||o[m]<0)continue;const b=NB[m][d];if(b<0||o[b]>=0||b in from)continue;from[b]=a;q.push(b)}}
+    o[i]=s;const r=[];for(let a=to;a!==-1;a=from[a])r.unshift(a);return r}
+  const own=(o,s)=>{const r=[];for(let i=0;i<121;i++)if(o[i]===s)r.push(i);return r};
+  const inGoal=(o,s)=>goal(s).filter(i=>o[i]===s).length;
+  const done=(o,s)=>{let k=0;for(const i of goal(s)){if(o[i]<0)return false;if(o[i]===s)k++}return k>=5};
+  function moves(o,s){const r=[];for(const i of own(o,s))for(const t of reach(o,i))r.push([i,t,COST[s][i]-COST[s][t]]);return r.sort((a,b)=>b[2]-a[2])}
+  function cost(o,s){
+    if(done(o,s))return-500;
+    const free=goal(s).filter(i=>o[i]!==s);let c=0;
+    for(let i=0;i<121;i++)if(o[i]===s){c+=COST[s][i];if(corner[i]!==(s+3)%6){let m=99;for(const j of free){const d=dist(i,j);if(d<m)m=d}c+=.35*m}}
+    return c}
+  const swap=(o,m)=>{o[m[1]]=o[m[0]];o[m[0]]=-1},back=(o,m)=>{o[m[0]]=o[m[1]];o[m[1]]=-1};
+  /* 只看自己接下來幾步 */
+  function solo(o,s,d,w){
+    if(!d||done(o,s))return cost(o,s)-d;
+    let best=cost(o,s);for(const m of moves(o,s).slice(0,w)){swap(o,m);const v=solo(o,s,d-1,w);back(o,m);if(v<best)best=v}return best}
+  /* 兩人對局：連對手的應手一起算 */
+  function duel(o,s,e,d,a,b,w){
+    if(!d||done(o,s)||done(o,e))return cost(o,e)-cost(o,s);
+    let v=-1e9;for(const m of moves(o,s).slice(0,w)){swap(o,m);const x=-duel(o,e,s,d-1,-b,-a,w);back(o,m);if(x>v)v=x;if(v>a)a=v;if(a>=b)break}return v===-1e9?cost(o,e)-cost(o,s):v}
+  function touching(o,s,e){const f=axis[s];let a=-9,b=9;for(let i=0;i<121;i++)if(o[i]===s)a=Math.max(a,f(P[i]));else if(o[i]===e)b=Math.min(b,f(P[i]));return a>=b-1}
+  /* seen：這一家最近走過的盤面，避免來回繞 */
+  function think(o,s,lv,rivals,seen=[]){
+    o=o.slice();const all=moves(o,s);if(!all.length)return null;
+    const e=rivals.length===1?rivals[0]:-1,fight=lv===2&&e>=0&&touching(o,s,e);
+    let best=null,bv=-1e9;
+    for(const m of all.slice(0,lv===2?26:lv===1?30:99)){
+      swap(o,m);let v;
+      if(done(o,s))v=1e6;
+      else if(lv===0)v=-cost(o,s)+Math.random()*3.5;
+      else if(fight)v=-duel(o,e,s,3,-1e9,1e9,11);
+      else if(lv===2)v=-solo(o,s,2,14)-.08*cost(o,s);
+      else v=-cost(o,s)+Math.random()*1.2;
+      const key=own(o,s).join();if(seen.includes(key))v-=6;
+      back(o,m);if(v>bv){bv=v;best=m}}
+    return best.slice(0,2)}
+  return{P,NB,corner,home,goal,SEATS,start,reach,path,own,inGoal,done,moves,think}}
+/*END*/
+{
+const E=Engine(),$=i=>document.getElementById(i),KEY='tiaoqi-v1';
+const COL=['紅','黃','綠','藍','紫','白'],HEX=['#d42a1c','#f2b00f','#1f9450','#2166d1','#8a3fc0','#f1ede2'],EYE=['#ffb08a','#fff3a8','#b9f0a5','#9fe0ff','#f0b6ff','#8fa3b5'];
+const calm=matchMedia('(prefers-reduced-motion:reduce)');
+const XY=E.P.map(p=>[(p[0]-p[1])*50,p[2]*86.6]);
+const store={get(){try{return JSON.parse(localStorage.getItem(KEY))}catch{return null}},set(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}}};
+const fresh=n=>({o:E.start(n),turn:S.first==='1'?E.SEATS[n][Math.random()*n|0]:0,log:[],rank:[],over:false});
+let S={n:2,lv:'1',first:'0',snd:true,who:{},score:{},g:{}};
+{const d=store.get();if(d&&d.g)S={...S,...d}}
+for(const n of[2,3,4,6]){S.who[n]??=E.SEATS[n].map((_,i)=>i?'ai':'me');S.score[n]??=[0,0];if(S.g[n]?.o?.length!==121)S.g[n]=fresh(n)}
+let sel=-1,dests=[],cur=-1,tip=null,run=0,busy=false,closed=false,moving=null;
+const G=()=>S.g[S.n],seats=()=>E.SEATS[S.n],kind=s=>S.who[S.n][seats().indexOf(s)],humans=()=>seats().filter(s=>kind(s)==='me');
+const name=s=>humans().length===1&&kind(s)==='me'?'你':COL[s]+'色';
+const ball=s=>`<svg viewBox="-46 -46 92 92" aria-hidden="true"><use href="#m${s}"/></svg>`;
+
+/* 棋盤與珠子的圖 */
+const hexPath=(r,k)=>{const v=[...Array(6)].map((_,i)=>[Math.sin(i*Math.PI/3)*r,-Math.cos(i*Math.PI/3)*r]);
+  return v.map((p,i)=>{const a=v[(i+5)%6],b=v[(i+1)%6],m=(q)=>[p[0]+(q[0]-p[0])*k,p[1]+(q[1]-p[1])*k].map(Math.round);return`${i?'L':'M'}${m(a)}Q${p.map(Math.round)} ${m(b)}`}).join('')+'Z'};
+$('hex').setAttribute('d',hexPath(785,.09));
+$('marbles').innerHTML=HEX.map((c,s)=>`<g id="m${s}"><ellipse cx="5" cy="9" rx="42" ry="40" fill="#43200a" opacity=".35"/><circle r="42" fill="${c}"/><path d="M-27 21C-24-6 2-2 27-23C23 6-4 3-27 21Z" fill="${EYE[s]}" opacity=".85"/><path d="M-12 29C-2 14 14 14 31-4C27 16 10 27-12 29Z" fill="${EYE[s]}" opacity=".45"/><circle r="42" fill="url(#shine)"/><ellipse cx="-15" cy="-20" rx="11" ry="7" transform="rotate(-38 -15 -20)" fill="#fff" opacity=".9"/></g>`).join('');
+function base(){
+  const on=seats();let h=`<path d="${hexPath(785,.09)}" transform="translate(0 30)" fill="#43200a" opacity=".22"/><path d="${hexPath(785,.09)}" transform="translate(0 18)" fill="#8a4f22"/><path d="${hexPath(785,.09)}" fill="url(#wood)"/><g clip-path="url(#face)" fill="none" stroke="#b97b35" stroke-width="5" opacity=".28">`;
+  for(let i=0;i<15;i++)h+=`<path d="M-700 ${-760+i*110}C-300 ${-820+i*110+(i%3)*30} 200 ${-690+i*110-(i%4)*22} 700 ${-770+i*110}"/>`;
+  h+=`</g><path d="${hexPath(762,.09)}" fill="none" stroke="#fff0c9" stroke-width="5" opacity=".7"/>`;
+  /* 中央六角與六個角 */
+  const tri=E.home.map(c=>{const v=c.filter(i=>c.filter(j=>E.NB[i].includes(j)).length===2).map(i=>XY[i]),m=[0,1].map(k=>(v[0][k]+v[1][k]+v[2][k])/3);return v.map(p=>p.map((q,k)=>m[k]+(q-m[k])*1.3))});
+  h+=tri.map((t,s)=>`<path d="M${t.join('L')}Z" fill="${on.includes(s)?HEX[s]:'#c98d45'}" opacity="${on.includes(s)?.5:.35}" stroke="${on.includes(s)?HEX[s]:'#c98d45'}" stroke-width="26" stroke-linejoin="round"/>`).join('');
+  let l='';E.P.forEach((_,i)=>{for(const d of[0,1,2]){const j=E.NB[i][d];if(j>=0)l+=`M${XY[i]}L${XY[j]}`}});
+  h+=`<path d="${l}" stroke="#7a4418" stroke-width="4" opacity=".5"/>`;
+  h+=XY.map(([x,y])=>`<circle cx="${x}" cy="${y+3}" r="25" fill="#ffe9ba"/><circle cx="${x}" cy="${y}" r="24" fill="#8f5424"/><circle cx="${x}" cy="${y+5}" r="18" fill="#b0713a"/>`).join('');
+  $('base').innerHTML=h}
+
+/* 聲音：玻璃珠碰木頭 */
+let ac;function clack(k=0){if(!S.snd)return;try{ac??=new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();
+  const t=ac.currentTime,v=ac.createOscillator(),g=ac.createGain();v.type='triangle';v.frequency.setValueAtTime(900+k*110,t);v.frequency.exponentialRampToValueAtTime(420+k*60,t+.07);g.gain.setValueAtTime(.22,t);g.gain.exponentialRampToValueAtTime(.001,t+.11);v.connect(g).connect(ac.destination);v.start(t);v.stop(t+.12)}catch{}}
+
+const line=(p,c,w,x='')=>`<path d="M${p.map(i=>XY[i]).join('L')}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${x}/>`;
+function draw(){
+  const g=G(),mine=!g.over&&!busy&&kind(g.turn)==='me',last=g.log.at(-1);
+  $('trail').innerHTML=last&&!tip?line(last.p,'#fff',30,'opacity=".6"')+line(last.p,HEX[last.s],10,'opacity=".8"'):'';
+  $('pieces').innerHTML=g.o.map((s,i)=>s<0?'':`<use href="#m${s}" id="b${i}" transform="translate(${XY[i]})${i===sel?' scale(1.18)':''}"/>`).join('');
+  let h='';
+  if(tip)h+=line(tip,'#fff',26)+line(tip,'#d9381e',12)+`<circle cx="${XY[tip[0]][0]}" cy="${XY[tip[0]][1]}" r="48" fill="none" stroke="#d9381e" stroke-width="10"/><circle cx="${XY[tip.at(-1)][0]}" cy="${XY[tip.at(-1)][1]}" r="30" fill="#fff" stroke="#d9381e" stroke-width="12"/>`;
+  if(sel>=0)h+=`<circle cx="${XY[sel][0]}" cy="${XY[sel][1]}" r="55" fill="none" stroke="#fff" stroke-width="9"/>`+dests.map(i=>`<circle cx="${XY[i][0]}" cy="${XY[i][1]}" r="31" fill="#fff" stroke="${HEX[g.turn]==='#f1ede2'?'#43200a':HEX[g.turn]}" stroke-width="13"/>`).join('');
+  if(cur>=0&&document.activeElement===$('board')&&keys)h+=`<circle cx="${XY[cur][0]}" cy="${XY[cur][1]}" r="58" fill="none" stroke="#43200a" stroke-width="8" stroke-dasharray="20 14"/>`;
+  $('marks').innerHTML=h;$('board').classList.toggle('keys',keys);
+  $('seats').className=S.n>2?'many':'';
+  $('seats').innerHTML=seats().map(s=>{const r=g.rank.indexOf(s);return`<div class="${!g.over&&s===g.turn?'on':''}">${ball(s)}<b>${kind(s)==='ai'?(S.n>4?COL[s]:COL[s]+'・電腦'):name(s)}</b><small>${r>=0?`第 ${r+1} 名`:`到家 ${E.inGoal(g.o,s)}`}</small></div>`}).join('');
+  const fin=last?.fin&&!g.over?`${name(last.s)}第 ${g.rank.length} 名！`:'';
+  $('msg').textContent=g.over?title():fin+(busy==='hint'?'想一下…':tip?'建議這樣走':kind(g.turn)==='ai'?`${COL[g.turn]}色電腦思考中…`:sel>=0?(dests.length?'點亮起來的位置':'這顆現在動不了，換一顆'):!g.log.length&&g.turn===0?'點一顆紅珠，走到正對面的角':humans().length===1?'輪到你了':`輪到${COL[g.turn]}色`);
+  for(const n of[2,3,4,6])$('n'+n).setAttribute('aria-pressed',n===S.n);
+  $('undo').disabled=g.over||busy==='move'||!g.log.some(l=>kind(l.s)==='me');$('hint').disabled=!mine;
+  $('snd').textContent=S.snd?'聲音開':'聲音關';$('lv').value=S.lv;$('first').value=S.first;
+  const c=S.score[S.n];$('score').textContent=`一人對電腦戰績（${S.n} 人局）：玩 ${c[0]} 局，拿第一 ${c[1]} 次`;
+  $('end').hidden=!g.over||closed;
+  if(g.over){$('end-t').textContent=title();const rest=seats().filter(s=>!g.rank.includes(s)).sort((a,b)=>E.inGoal(g.o,b)-E.inGoal(g.o,a));
+    $('end-r').innerHTML=g.rank.map((s,i)=>`<li>${ball(s)}第 ${i+1} 名　${name(s)}</li>`).join('')+rest.map(s=>`<li>${ball(s)}未走完　${name(s)}（到家 ${E.inGoal(g.o,s)}）</li>`).join('')}}
+function title(){const g=G(),h=humans();if(h.length===1){const r=g.rank.indexOf(h[0]);return r===0?'你贏了！':r>0?`你是第 ${r+1} 名`:S.n===2?'電腦贏了':'這局結束'}return`${COL[g.rank[0]]}色獲勝！`}
+function who(){$('who').innerHTML=seats().map((s,i)=>`<label><span>${ball(s)}${COL[s]}色</span><select id="w${i}"><option value="me">真人</option><option value="ai">電腦</option></select></label>`).join('');
+  seats().forEach((s,i)=>{const e=$('w'+i);e.value=S.who[S.n][i];e.onchange=()=>{S.who[S.n][i]=e.value;go()}})}
+
+/* 走棋 */
+function idle(){run++;busy=false;moving=null;sel=-1;dests=[];tip=null}
+function go(){idle();store.set();draw();const g=G();if(g.over)return;
+  if(kind(g.turn)==='ai'){const me=run;setTimeout(()=>{if(me!==run)return;const m=best(+S.lv);if(m)move(m[0],m[1])},humans().length?380:200)}}
+function best(lv){const g=G(),s=g.turn,seen=[],o=g.o.slice();
+  for(let k=g.log.length-1;k>=0&&seen.length<8;k--){const l=g.log[k];if(l.s===s)seen.push(E.own(o,s).join());o[l.p[0]]=l.s;o[l.p.at(-1)]=-1}
+  return E.think(g.o,s,lv,seats().filter(x=>x!==s&&!g.rank.includes(x)),seen)}
+function next(g){const a=seats();let i=a.indexOf(g.turn);for(let k=0;k<a.length;k++){i=(i+1)%a.length;if(!g.rank.includes(a[i])&&E.moves(g.o,a[i]).length)break}g.turn=a[i]}
+function move(i,to){
+  const g=G(),s=g.turn,p=E.path(g.o,i,to);idle();
+  const el=$('b'+i);g.o[i]=-1;g.o[to]=s;const l={s,p};g.log.push(l);
+  if(E.done(g.o,s)){l.fin=1;g.rank.push(s);const h=humans(),left=S.n-g.rank.length;
+    if(left<1||left===1||(h.length&&h.every(x=>g.rank.includes(x)))){
+      if(left===1)g.rank.push(seats().find(x=>!g.rank.includes(x)));
+      g.over=true;closed=false;if(h.length===1){S.score[S.n][0]++;if(g.rank[0]===h[0])S.score[S.n][1]++}}}
+  if(!g.over)next(g);store.set();
+  if(calm.matches||!el||document.hidden){clack();return go()}
+  busy='move';const me=run;$('marks').innerHTML='';$('trail').innerHTML='';$('undo').disabled=$('hint').disabled=true;$('pieces').append(el);
+  const hop=p.length>2||!E.NB[i].includes(to),T=hop?Math.max(130,Math.min(230,1100/(p.length-1))):170;let t0=0,k=0;
+  const step=t=>{if(me!==run)return;t0||=t;let f=(t-t0)/T;while(k<Math.min(p.length-1,Math.floor(f)))clack(k++);
+    if(f>=p.length-1)return go();
+    const n=Math.floor(f),u=f-n,a=XY[p[n]],b=XY[p[n+1]],z=hop?Math.sin(u*Math.PI):0;
+    el.setAttribute('transform',`translate(${a[0]+(b[0]-a[0])*u} ${a[1]+(b[1]-a[1])*u-z*34}) scale(${1+z*.28})`);requestAnimationFrame(step)};
+  requestAnimationFrame(step)}
+function tap(i){
+  const g=G();if(i<0||g.over||busy||kind(g.turn)!=='me')return;
+  if(sel>=0&&dests.includes(i))return move(sel,i);
+  tip=null;if(g.o[i]===g.turn&&i!==sel){sel=i;dests=E.reach(g.o,i)}else{sel=-1;dests=[]}draw()}
+let keys=false;
+// iPhone 快速點兩下會放大畫面，光靠 touch-action 擋不住：擋掉瀏覽器的點擊，手指沒滑動就自己補一次
+{const el=$('board');let at0=null;
+ el.addEventListener('touchstart',e=>{const t=e.touches[0];at0=e.touches.length===1?[t.clientX,t.clientY]:null},{passive:true});
+ el.addEventListener('touchcancel',()=>{at0=null});
+ el.addEventListener('touchend',e=>{if(!e.cancelable)return;e.preventDefault();const t=e.changedTouches[0],p=at0;at0=null;
+  if(p&&!e.touches.length&&Math.hypot(t.clientX-p[0],t.clientY-p[1])<12)el.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,clientX:t.clientX,clientY:t.clientY}))},{passive:false});
+ document.addEventListener('dblclick',e=>e.preventDefault())}
+$('board').addEventListener('click',e=>{keys=false;const m=$('board').getScreenCTM().inverse(),x=e.clientX*m.a+m.e,y=e.clientY*m.d+m.f;let b=-1,d=62*62;
+  XY.forEach((p,i)=>{let q=(p[0]-x)**2+(p[1]-y)**2;if(q<d){d=q;b=i}});cur=b;b<0?(sel=-1,dests=[],busy||draw()):tap(b)});
+$('board').addEventListener('keyup',e=>{if(e.key==='Tab'){keys=true;$('board').classList.add('keys')}});
+$('board').addEventListener('keydown',e=>{const d={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key];
+  if(d){e.preventDefault();keys=true;if(cur<0)cur=60;else{const[x,y]=XY[cur];let b=-1,q=1e9;XY.forEach((p,i)=>{const u=(p[0]-x)*d[0]+(p[1]-y)*d[1],v=Math.abs((p[0]-x)*d[1])+Math.abs((p[1]-y)*d[0]);if(u>10&&u+v*2<q){q=u+v*2;b=i}});if(b>=0)cur=b}if(!busy)draw()}
+  else if(e.key==='Enter'||e.key===' '){e.preventDefault();keys=true;tap(cur)}else if(e.key==='Escape'&&!busy){sel=-1;dests=[];tip=null;draw()}});
+$('undo').onclick=()=>{const g=G();if(g.over||busy==='move')return;let l;do{l=g.log.pop();g.o[l.p[0]]=l.s;g.o[l.p.at(-1)]=-1;if(l.fin)g.rank=g.rank.filter(s=>s!==l.s);g.turn=l.s}while(g.log.length&&kind(l.s)!=='me');go()};
+$('hint').onclick=()=>{sel=-1;dests=[];tip=null;busy='hint';draw();const me=run;setTimeout(()=>{if(me!==run)return;busy=false;const m=best(2);if(m)tip=E.path(G().o,m[0],m[1]);draw()},40)};
+$('snd').onclick=()=>{S.snd=!S.snd;store.set();$('snd').textContent=S.snd?'聲音開':'聲音關';clack()};
+const restart=()=>{S.g[S.n]=fresh(S.n);closed=false;go()};
+let ask=0;$('new').onclick=()=>{const g=G(),b=$('new');if(!ask&&g.log.length&&!g.over){b.textContent='確定？';ask=setTimeout(()=>{ask=0;b.textContent='新局'},2500);return}clearTimeout(ask);ask=0;b.textContent='新局';restart()};
+$('again').onclick=restart;$('look').onclick=()=>{closed=true;draw()};
+$('lv').onchange=e=>{S.lv=e.target.value;store.set()};
+$('first').onchange=e=>{S.first=e.target.value;if(!G().log.length)restart();else store.set()};
+for(const n of[2,3,4,6])$('n'+n).onclick=()=>{if(S.n===n)return;S.n=n;closed=false;cur=-1;base();who();go()};
+base();who();go();
+}
+</script>
+</body>
+</html>
