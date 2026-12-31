@@ -367,7 +367,10 @@ if(window.NetUI&&NetUI.on){NU=NetUI($("netbox"),{game:"landking",title:"佔地�
   onRoom:netRoom,onReset(){if(net){idleMap();netPanel()}},onLine(){if(!net)return;if(!$("ov").hidden&&!NU.r)netPanel();if(G&&!pumping&&!again){hint();sync()}},onInvite(){if(net)NU.enter();else setMode(true)}});
  $("t-pc").onclick=()=>setMode(false);$("t-net").onclick=()=>setMode(true);
  $("tabs").append(NetHelp("最上面切到「連線對戰」，選幾個人玩和地圖大小。",["人不夠時，開房間的人可以按「用電腦補滿」，棋力照「打電腦」選的難度。","每局輪流先走，連線時不能復原。","3 人以上有人離線超過 1 分鐘，輪到他時其他人可以按「跳過離線的人」。"]))}
-if(NU&&(P.net||NetUI.invited()))setMode(true);else local();
+// 網址後面加 #try：自動開一間 2 人房，再請電腦坐下來當對手，一個人就能試連線
+const trial=NU&&location.hash==="#try";
+if(NU&&(P.net||trial||NetUI.invited()))setMode(true);else local();
+if(trial){history.replaceState(null,"",location.pathname+location.search);if(!NU.line){P.nn=2;const box=$("netbox");let n=0;box.querySelector(".nnew").click();const t=setInterval(()=>{const b=box.querySelector(".nfill");if(NU.full()||++n>60)return clearInterval(t);if(NU.r&&!b.hidden&&!b.disabled){clearInterval(t);b.click()}},250)}}
 </script>
 </body>
 </html>
