@@ -10,6 +10,7 @@ const HELP={
 "象棋大小盤":{goal:"大盤要將死對方的將帥，小盤要吃光對方的棋子。",how:["點自己的棋子，再點要去的位置。","大盤是一般象棋，紅方先走。","小盤是暗棋：棋子蓋著，輪到你時可以翻一顆，或走一步、吃一顆。"],tip:"完整規則在棋盤下方的「這一盤的規則」。"},
 "跳棋":{goal:"把自己的 10 顆珠子全部走到正對面的角。",how:["一次動一顆，可以走到旁邊的空格。","也可以跳過緊鄰的一顆珠子，落在它正後方的空格，能跳就可以一直跳。","誰的珠子都能當跳板，被跳過的不會被吃掉。"],tip:"把珠子排成隔一格一顆，就能一口氣跳很遠。"},
 "方塊對戰":{goal:"排滿一整行就消掉，撐得比對手久就贏。",how:["用下面的按鈕左右移動、旋轉，按住「加速」會落得比較快；在盤面上往下快滑，會直接落到底。","一次消 2、3、4 行，會送 1、2、4 行灰色方塊給對手。","盤面左邊的紅條是對手送來的，趕快消行可以抵銷。","點「保留」可以把方塊留著，之後再換回來用。"],tip:"離開畫面超過 20 秒，這局就算輸。"},
+"麻將消消樂":{goal:"兩張兩張消掉，把整堆麻將清光。",how:["點兩張一樣的牌就會消掉。","亮的牌才能拿：上面沒有壓著牌，而且左邊或右邊至少一邊是空的。","暗的牌還不能拿，要先消掉壓住它或擋住它的牌。"],tip:"每一關都一定消得完。卡住就按「復原」、「提示」或「洗牌」。"},
 "上班偷打怪":{goal:"守住城門，別讓怪物把城池生命扣光。",how:["點空地招募角色，角色會自動攻擊。","武將打近的，打不到會飛的；弓手射得遠；道士的法術不怕護甲。","打倒怪物拿金幣和裝備，到「背包」換裝，到「商店」買東西。","每一波結束會翻一張命運之牌，好壞效果一起生效。"],tip:PAUSE},
 "小小魔劍士":{goal:"闖過 10 層，打倒最後一層的魔王。",how:["主角會自己走、自己打，你負責幫武器搭配招式。","每過一層可以選一個獎勵，在「配置」裡把它放進武器的格子。","效果和輔助要放在攻擊的左邊，才會作用到右邊最近的攻擊。","倒下也會帶回碎片，可以在營地強化，下次更強。"],tip:PAUSE},
 "毛線織圖":{goal:"用下面的毛線，把上面的圖案全部織完。",how:["點一顆毛線，它會進到暫存區，自動去織同顏色的格子。","旁邊有空位的毛線才能點，最上面一排一開始就能點。","圖案每一欄只能從最下面那格開始織。","暫存區織不動、又放不進新毛線就輸了。"],tip:"點之前先看每一欄最下面那格是什麼顏色。"},
@@ -28,6 +29,11 @@ body.gaming #gtop{position:fixed;left:0;right:0;top:0;z-index:4;display:flex;ali
 #gtop i{display:block;width:26px;height:26px;border-radius:50%;background:#f3c95c;color:#17397c;font:700 17px/26px sans-serif;text-align:center}
 #gtop button:focus-visible{outline-offset:-3px}
 body.gaming #gf{top:calc(44px + env(safe-area-inset-top,0px));height:calc(100% - var(--nh,80px) - 44px - env(safe-area-inset-top,0px))!important}
+/* 全畫面的遊戲：收起下方選單，左上角多一個返回 */
+#gtop #gback{display:none}
+body.gfull #gtop #gback{display:flex}body.gfull #gtop b{flex:1}
+body.gfull nav{visibility:hidden}
+body.gfull #gf{height:calc(100% - 44px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))!important;box-shadow:0 60px 0 #d9f2e3}
 #ghelp{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:#0b1f3f99;padding:calc(16px + env(safe-area-inset-top,0px)) 16px calc(16px + env(safe-area-inset-bottom,0px))}
 #ghelp>div{box-sizing:border-box;width:100%;max-width:420px;max-height:100%;overflow:auto;overscroll-behavior:contain;background:#fffdf6;color:#14324a;border-top:5px solid #e8b84a;border-radius:14px;padding:18px 18px 16px;font-size:17px;line-height:1.6;text-align:left}
 #ghelp h2{margin:0 0 4px;font-size:21px;color:#a62a23}
@@ -36,7 +42,8 @@ body.gaming #gf{top:calc(44px + env(safe-area-inset-top,0px));height:calc(100% -
 #ghelp svg{display:block;width:100%;max-width:280px;margin:12px auto 0;background:none;border:0}#ghelp svg text{fill:#14324a;font-size:15px}
 #ghelp button{display:block;width:100%;min-height:46px;margin-top:14px;border:0;border-radius:10px;background:#a62a23;color:#fff;font-size:17px}`;
 document.head.append(st);
-const top=mk("div"),name=mk("b"),q=mk("button");top.id="gtop";q.type="button";q.append(mk("i","","？"),"玩法");top.append(name,q);document.body.append(top);
+const FULL=["麻將消消樂"];
+const top=mk("div"),name=mk("b"),q=mk("button"),bk=mk("button","","‹ 選單");bk.id="gback";bk.type="button";bk.onclick=()=>{tab("h");tab("g")};top.id="gtop";q.type="button";q.append(mk("i","","？"),"玩法");top.append(bk,name,q);document.body.append(top);
 
 // 數織的小範例：一列 6 格、數字「3 1」
 function demo(){const s=[1,1,1,0,1,0];return'<svg viewBox="0 0 280 44" role="img" aria-label="範例：數字 3 1，先塗 3 格，空 1 格，再塗 1 格"><text x="4" y="28">3　1</text>'+s.map((v,i)=>`<rect x="${64+i*35}" y="6" width="32" height="32" rx="3" fill="${v?"#17397c":"#fff"}" stroke="#8aa4c0"/>`+(v?"":`<path d="M${74+i*35} 16l12 12m0-12l-12 12" stroke="#a62a23" stroke-width="2.5"/>`)).join("")+"</svg>"}
@@ -51,7 +58,7 @@ function open(){const n=name.textContent,h=Object.hasOwn(HELP,n)&&HELP[n];if(!h|
  document.body.append(box);b.focus({preventScroll:true})}
 q.onclick=open;
 function sync(){const b=fr.hidden?null:bar.querySelector('button[aria-pressed="true"]'),n=b?b.textContent.trim():"";if(!n&&box)close();
- name.textContent=n;q.hidden=!Object.hasOwn(HELP,n);q.style.display=q.hidden?"none":"";q.setAttribute("aria-label",n+"怎麼玩")}
+ name.textContent=n;document.body.classList.toggle("gfull",FULL.includes(n));q.hidden=!Object.hasOwn(HELP,n);q.style.display=q.hidden?"none":"";q.setAttribute("aria-label",n+"怎麼玩")}
 new MutationObserver(sync).observe(bar,{subtree:true,childList:true,attributes:true,attributeFilter:["aria-pressed"]});
 new MutationObserver(sync).observe(fr,{attributes:true,attributeFilter:["hidden"]});sync();
 })();

@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<title>麻將消消樂（疊牌）</title>
+<title>麻將消消樂</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="only light">
 <meta name="darkreader-lock">
@@ -12,7 +12,10 @@
 [hidden]{display:none!important}
 body{margin:0;background:#d9f2e3;color:var(--ink);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;font-size:16px;line-height:1.4;
 padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
-main{max-width:520px;margin:0 auto;padding:8px 8px 24px}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+body{position:fixed;inset:0;touch-action:none}
+main{max-width:520px;height:100%;margin:0 auto;padding:8px;display:flex;flex-direction:column}
+#area{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
 .row{display:flex;align-items:center;gap:6px}
 button,select{font:inherit;font-weight:700;min-height:44px;border:0;border-radius:10px;padding:0 10px;background:#fff;color:var(--ink);box-shadow:inset 0 0 0 1px #123d2c33;cursor:pointer}
 button:disabled{opacity:.45;cursor:default}
@@ -20,29 +23,22 @@ button:focus-visible,select:focus-visible{outline:3px solid #2563c9;outline-offs
 #lv{flex:1;text-align:center;font-weight:700;white-space:nowrap}
 #prev,#next{width:44px;padding:0;flex:none}
 #info{display:flex;justify-content:space-between;gap:8px;padding:6px 4px;font-size:15px;min-height:33px;font-variant-numeric:tabular-nums}
-#wrap{position:relative;margin:0 auto}
+#wrap{position:relative;flex:none}
 #cv{display:block;margin:0 auto;border-radius:12px;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #ov{position:absolute;inset:0;border-radius:12px;background:#0b3a28e0;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:16px}
 #ov b{font-size:28px}
-.act{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
+.act{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:6px}
 .act .go,#ov .go{background:var(--go);color:#fff;box-shadow:none}
 #say{min-height:24px;margin:6px 4px 0;font-size:15px;text-align:center}
-details{margin-top:10px;font-size:15px;line-height:1.7}summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:pointer}details ul{margin:0;padding-left:20px}
 </style>
 </head>
 <body>
 <main>
 <div class="row"><select id="size" aria-label="難度"><option value="0">簡單</option><option value="1">普通</option><option value="2">困難</option></select><button type="button" id="prev" aria-label="上一關">◀</button><span id="lv"></span><button type="button" id="next" aria-label="下一關">▶</button></div>
 <div id="info"><span id="left"></span><span id="best"></span><span id="time"></span></div>
-<div id="wrap"><canvas id="cv" aria-label="麻將牌面"></canvas><div id="ov" hidden><b>過關！</b><span id="ot"></span><button type="button" class="go" id="on">下一關</button></div></div>
+<div id="area"><div id="wrap"><canvas id="cv" aria-label="麻將牌面"></canvas><div id="ov" hidden><b>過關！</b><span id="ot"></span><button type="button" class="go" id="on">下一關</button></div></div></div>
 <p id="say" role="status"></p>
 <div class="act"><button type="button" id="undo">復原</button><button type="button" id="hint" class="go">提示</button><button type="button" id="mix">洗牌</button><button type="button" id="re">重來</button></div>
-<details><summary>怎麼玩</summary><ul>
-<li>點兩張一樣的牌就消掉，全部消完就過關。</li>
-<li>亮的牌才能拿：上面沒有壓著別的牌，而且左邊或右邊至少有一邊是空的。</li>
-<li>暗的牌還不能拿，要先把上面或旁邊的牌消掉。</li>
-<li>每一關都一定有辦法消完；卡住可以復原、看提示或洗牌。</li>
-</ul></details>
 </main>
 <script>
 
@@ -120,7 +116,7 @@ function tile(k){const key=k+'/'+cw+'/'+ch;if(art.has(key))return art.get(key);c
 
 /* ---------- 畫面 ---------- */
 const PAD=8;let UX=3,UY=5; // 每高一層往左上移幾點，看起來才有高度
-function fit(){const W=Math.min(504,document.documentElement.clientWidth-16),room=innerHeight-8-44-33-32-52-8,e=(L.top-1);cw=Math.min(54,(W-PAD*2-e*UX)/L.w,(room-PAD*2-e*UY)/L.h/1.02);ch=Math.max(cw*1.02,Math.min(cw*1.3,(room-PAD*2-e*UY)/L.h));
+function fit(){const W=$('area').clientWidth,room=$('area').clientHeight,e=(L.top-1);cw=Math.min(60,(W-PAD*2-e*UX)/L.w,(room-PAD*2-e*UY)/L.h/1.02);ch=Math.max(cw*1.02,Math.min(cw*1.3,(room-PAD*2-e*UY)/L.h));
  art.clear();const c=$('cv'),X=cw*L.w+PAD*2+e*UX,Y=ch*L.h+PAD*2+e*UY;c.width=Math.round(X*DPR);c.height=Math.round(Y*DPR);c.style.width=X+'px';c.style.height=Y+'px';$('wrap').style.width=X+'px';draw()}
 const at=i=>{const p=L.at[i],e=L.top-1;return[PAD+e*UX+p.x*cw/2-p.z*UX,PAD+e*UY+p.y*ch/2-p.z*UY]};
 function draw(){const c=$('cv'),x=c.getContext('2d'),now=performance.now();x.setTransform(DPR,0,0,DPR,0,0);x.fillStyle='#1b7f57';x.fillRect(0,0,c.width/DPR,c.height/DPR);let more=false;
@@ -138,6 +134,8 @@ const cv=$('cv');
 const hit=e=>{const r=cv.getBoundingClientRect(),X=e.clientX-r.left,Y=e.clientY-r.top;for(let i=b.length-1;i>=0;i--)if(b[i]){const[a,d]=at(i);if(X>=a&&X<a+cw&&Y>=d&&Y<d+ch)return i}return-1};
 cv.onpointerdown=e=>{if(won||!e.isPrimary)return;e.preventDefault();tap(hit(e))};
 for(const t of['touchstart','touchend'])cv.addEventListener(t,e=>e.preventDefault(),{passive:false});
+// 整個畫面固定，手指怎麼滑都不會跟著捲動
+document.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
 $('ov').addEventListener('touchend',e=>{if(e.target===$('ov'))e.preventDefault()},{passive:false});
 let AC;function beep(f){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();const o=AC.createOscillator(),v=AC.createGain(),t=AC.currentTime;o.type='triangle';o.frequency.value=f;v.gain.setValueAtTime(.05,t);v.gain.exponentialRampToValueAtTime(.001,t+.12);o.connect(v);v.connect(AC.destination);o.start(t);o.stop(t+.14)}catch(e){}}
 addEventListener('resize',fit);document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
