@@ -1,7 +1,10 @@
 // 方塊對戰規則（即時）。每支手機自己跑自己的盤面，中間站只轉送盤面並記錄勝負。
 // state = { seed:這局的出塊順序, over:null|{ w:贏家座位, why:"resign"|"top"|"away" } }
 const int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
+import { Coach, TICK } from "./fangkuai-coach.js";
 export default {
+  opts: ["", "bot"], // bot＝第二個座位是電腦陪練
+  coach: s => new Coach(s.seed), tick: TICK,
   seats: () => 2,
   init: () => ({ seed: 1 + Math.floor(Math.random() * 2147483646), over: null }),
   act(s, seat, m) {

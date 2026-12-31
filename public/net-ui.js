@@ -41,14 +41,14 @@ const WHY={full:"這間房已經滿了",none:"找不到這間房，可能已經�
 window.NetUI=(box,o)=>{
  const ui={r:null,line:"",sent:false};let ask="",askT=0;
  box.classList.add("netp");
- const msg=el("p","nm"),lob=el("div"),lab=el("label","","你的暱稱（對方看得到）"),nm=el("input"),mk=el("button","r","開房間"),code=el("input"),join=el("button","r","加入");
+ const msg=el("p","nm"),now=el("p"),lob=el("div"),lab=el("label","","你的暱稱（對方看得到）"),nm=el("input"),mk=el("button","r","開房間"),code=el("input"),join=el("button","r","加入");
  msg.setAttribute("role","status");nm.maxLength=12;nm.placeholder="玩家";nm.autocomplete="off";nm.className="nname";
  code.maxLength=6;code.inputMode="numeric";code.placeholder="輸入 6 位數房號";code.autocomplete="off";code.setAttribute("aria-label","房號");code.className="ncode";mk.className="r nnew";join.className="r njoin";
  lab.append(nm);const b1=el("div","nb"),b2=el("div","nb");b1.append(mk);b2.append(code,join);lob.append(lab,b1,b2);
  const wait=el("div"),wt=el("p"),big=el("div","nc"),share=el("button","r nshare","傳連結給朋友"),b3=el("div","nb");fill=el("button","nfill","用電腦補滿"),ft=el("p","nf");ft.style.margin="8px 0 0";b3.append(share,fill);wait.append(wt,big,b3,ft);
  const who=el("div"),bar=el("div","nb"),again=el("button","r nagain"),skip=el("button","nskip","跳過離線的人"),res=el("button","nres"),leave=el("button","nleave");bar.append(again,skip,res,leave);
  for(const b of [mk,join,share,fill,again,skip,res,leave])b.type="button";
- box.append(msg,lob,wait,who,bar);
+ box.append(msg,now,lob,wait,who,bar);
  const setName=()=>{Net.name=[...plain(nm.value).trim()].slice(0,12).join("")};
  ui.full=()=>!!ui.r&&ui.r.seats.every(Boolean);
  ui.ready=()=>ui.full()&&ui.line==="on"&&!ui.sent;
@@ -64,6 +64,7 @@ window.NetUI=(box,o)=>{
   if(t!==undefined)msg.textContent=t;
   const r=ui.r,full=ui.full(),over=full&&o.over(),on=ui.line==="on",idle=!r&&!ui.line;
   lob.hidden=!idle;wait.hidden=!r||full;bar.hidden=idle;who.hidden=!r;
+  now.hidden=idle||!!r;now.textContent=ui.status(); // 還沒進房間：說明現在連到哪了
   who.textContent="";
   if(r){const n=r.seats.filter(Boolean).length;
    if(!full){wt.textContent=(o.optName?o.optName(r)+"。":"")+"把房號或連結傳給朋友，"+(r.seats.length>2?`到齊就會開始（${n}／${r.seats.length} 人）。`:"對方進來就會開始。");big.textContent=r.code;

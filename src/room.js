@@ -21,6 +21,7 @@ export class Room extends DurableObject {
   async create(game, opt) {
     if (this.r) return false;
     this.r = { game, opt, made: Date.now(), round: 1, seats: Array(GAMES[game].seats(opt)).fill(null), again: [], state: GAMES[game].init(1, opt) };
+    if (opt === "bot" && this.game.coach) this.r.seats[1] = { id: null, name: "電腦陪練", bot: true };
     await this.save(EMPTY);
     return true;
   }
@@ -125,6 +126,7 @@ export class Room extends DurableObject {
     if (m.round !== r.round) return;
     const v = this.game.live(r.state, m);
     if (!v) return;
+    if (this.coach) this.coach.inc = Math.max(this.coach.inc, v.s);
     const out = JSON.stringify({ t: "live", round: r.round, seat, ...v });
     for (const o of this.ctx.getWebSockets()) { const s = this.seatOf(o); if (s >= 0 && s !== seat) try { o.send(out); } catch {} }
   }
@@ -142,6 +144,22 @@ export class Room extends DurableObject {
       if (!m || !this.game.act(r.state, seat, m)) this.game.act(r.state, seat, { a: "resign" });
       await this.save(); this.all();
     }, this.game.pause(r.state));
+  }
+
+  // 即時遊戲的電腦陪練：有真人在線上、這局還沒結束才會動；都離線就停下來，回來再接著
+  train() {
+    const r = this.r, seat = r && this.game.coach && r.seats.every(Boolean) && !r.state.over ? r.seats.findIndex(s => s.bot) : -1;
+    const go = seat >= 0 && this.online().size > 0;
+    if (!go) { clearInterval(this.beat); this.beat = null; if (!r || r.state.over) this.coach = null; return; }
+    if (this.coachOf !== r.state.seed || !this.coach) { this.coach = this.game.coach(r.state); this.coachOf = r.state.seed; }
+    this.beat ??= setInterval(async () => {
+      const r = this.r;
+      if (!r || r.state.over || !this.coach || this.coachOf !== r.state.seed) return this.train();
+      this.coach.step(); this.seen[seat] = Date.now();
+      if (this.coach.dead && this.game.act(r.state, seat, { a: "top" })) { await this.save(); return this.all(); }
+      const out = JSON.stringify({ t: "live", round: r.round, seat, ...this.coach.view() });
+      for (const o of this.ctx.getWebSockets()) if (this.seatOf(o) >= 0) try { o.send(out); } catch {}
+    }, this.game.tick);
   }
 
   async hello(ws, m) {
@@ -171,7 +189,7 @@ export class Room extends DurableObject {
   all(gone) {
     const v = this.view(gone);
     for (const ws of this.ctx.getWebSockets()) { const you = this.seatOf(ws); if (ws !== gone && you >= 0) try { ws.send(JSON.stringify({ ...v, you })); } catch {} }
-    this.bots();
+    this.bots(); this.train();
   }
   webSocketClose(ws, code) { try { ws.close(code === 1006 || code === 1005 ? 1000 : code); } catch {} return this.lost(ws); }
   webSocketError(ws) { return this.lost(ws); }

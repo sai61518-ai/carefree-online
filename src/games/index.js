@@ -6,5 +6,6 @@ import fangkuai from "./fangkuai.js";
 // view(盤面) 可公開的部分（沒寫就全部公開）、turnSeat(盤面) 輪到誰（三人以上才需要）、
 // live(盤面, 訊息) 即時遊戲要轉送給對手的內容（只轉送、不存檔）、
 // bot(盤面, 棋力) 電腦的一步與 pause(盤面) 走之前等多久（可以用電腦補位的遊戲才需要）
+// coach(盤面) 即時遊戲的電腦陪練、tick 每幾毫秒走一步（玩法選項是 bot 時使用）
 export const GAMES = { gomoku, xiangqi, tiaoqi, fangkuai };
 export const optOf = (game, o) => { const l = GAMES[game].opts; return !l ? "" : l.includes(o) ? o : l[0]; };
