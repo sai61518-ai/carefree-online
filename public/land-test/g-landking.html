@@ -245,7 +245,7 @@ const later=ms=>new Promise(r=>setTimeout(r,ms));
 let ac;function beep(f,d=.08,type="triangle"){try{ac??=new(window.AudioContext||webkitAudioContext)();if(ac.state==="suspended")ac.resume();const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.06,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start();o.stop(t+d)}catch(e){}}
 
 /* ---------- 進行：動畫播完才換局面 ---------- */
-// 對手的動作：先標出從哪打到哪，停一下，再出兵，再看結果。跟你有關的停久一點
+// 兩邊出兵的動畫一樣慢，都照選的步調。對手的動作：先標出從哪打到哪，停一下，再出兵，再看結果。跟你有關的停久一點
 const who=o=>o<0?"中立":o===ME?"你":nick(o),place=(o,i)=>(o===ME?"你的":o<0?"中立":nick(o)+"的")+(o>=0&&map.caps.includes(i)?"王城":GROUND[map.land[i]]);
 async function hold(ms){let left=ms;while(left>0){await later(40);if(!paused&&$("ov").hidden)left-=40}}
 // 逐步：停在結果畫面，等人按「下一步」或點一下地圖
@@ -256,12 +256,12 @@ async function play(a,foeMove){const id=run,p=S.turn,z=act(map,S,a);if(!z)return
  else if(a.t==="go"){const k=sent(S.n[a.i],a.half),foe=S.own[a.j],hit=foe!==p,mineHit=foeMove&&foe===ME,slow=f*(mineHit?1.5:foe>=0&&hit?.9:.65),was=S.n[a.j];let line="";
   if(foeMove){aim={i:a.i,j:a.j,hot:mineHit};say(line=hit?`${nick(p)}派 ${k} 個${UNIT[map.land[a.i]]}兵，打${place(foe,a.j)}（${was} 個${UNIT[map.land[a.j]]}兵）`:`${nick(p)}調 ${k} 人到${GROUND[map.land[a.j]]}`);draw();await hold(700*slow);if(id!==run)return false}
   else say(hit?"進攻！":"調兵中…");
-  anim={i:a.i,j:a.j,k,t:performance.now(),d:foeMove?Math.max(260,1100*f*(mineHit?1.25:1)):650};tick();await later(anim.d);if(id!==run)return false;anim=null;const win=z.own[a.j]===p;
+  anim={i:a.i,j:a.j,k,t:performance.now(),d:Math.max(260,1100*RATE[pace()]*(mineHit?1.25:1))};tick();await later(anim.d);if(id!==run)return false;anim=null;const win=z.own[a.j]===p;
   S=z;if(hit){pop.push({i:a.j,t:performance.now(),flash:1,d:mineHit?1800:1200,text:(win?(mineHit?"被攻下":"佔領"):"守住")+" 剩"+z.n[a.j],bg:win?C[p][2]:"#5a5a5a"});beep(win?(mineHit?230:660):170,win?.14:.18,win?"triangle":"square");
     if(foeMove)say(`${line}：${win?(mineHit?"被攻下":"打下來了"):(mineHit?"你守住了":"沒打下")}，剩 ${S.n[a.j]} 人`)}else beep(400);
   tick();
   if(hit&&foe>=0&&!z.alive[foe]){S.own.forEach((o,i)=>{if(o===p&&z.rest[i])pop.push({i,t:performance.now(),flash:1})});say(`${who(p)}攻下王城，併吞${who(foe)}！`);beep(880,.4);await hold(foeMove?Math.max(900,1800*f):1100)}
-  if(foeMove&&!pace()){await step();if(id!==run)return false}else await hold(foeMove?800*slow:60);aim=null}
+  if(foeMove&&!pace()){await step();if(id!==run)return false}else await hold(foeMove?800*slow:350*RATE[pace()]);aim=null}
  else{S=z;if(a.t==="quit"){say(`${nick(a.p)}退出了，他的地變回中立`);draw();await hold(1500)}}
  if(id!==run)return false;busy=false;return true}
 async function turn(){const id=run;hint();sync();if(S.win<0&&S.alive[ME]&&S.turn!==ME)log=[];
