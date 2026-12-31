@@ -9,8 +9,8 @@ window.Net={
  url:()=>(window.NET_URL||"").replace(/\/+$/,""),
  get name(){return read("net-name")||""},set name(v){write("net-name",v)},
  saved:game=>read(KEY+game),
- // onRoom(房間狀態)、onLine("on"|"off"|"wait")、onEnd(原因)
- open(game,{onRoom,onLine,onEnd}){
+ // onLive(對手的即時畫面，只有即時遊戲會用到)、onRoom(房間狀態)、onLine("on"|"off"|"wait")、onEnd(原因)
+ open(game,{onRoom,onLine,onEnd,onLive}){
   let ws=null,code=null,back=false,want=false,tries=0,timer=0,pong=0,beat=0,epoch=0;
   const stop=()=>{want=false;epoch++;clearTimeout(timer);clearTimeout(pong);clearInterval(beat);if(ws){const w=ws;ws=null;try{w.close()}catch(e){}}};
   const later=()=>{if(!want)return;onLine("off");clearTimeout(timer);timer=setTimeout(dial,Math.min(8000,500*2**tries++)+Math.random()*300)};
@@ -23,7 +23,8 @@ window.Net={
    w.onmessage=e=>{if(me!==epoch)return;clearTimeout(pong);if(e.data==="pong")return;
     let m;try{m=JSON.parse(e.data)}catch(x){return}
     if(m.t==="end"){stop();if(m.why!=="moved")write(KEY+game,null);onEnd(m.why)}
-    else if(m.t==="room"){if(!back||tries){back=true;write(KEY+game,code)}tries=0;onLine("on");onRoom(m,code)}};
+    else if(m.t==="room"){if(!back||tries){back=true;write(KEY+game,code)}tries=0;onLine("on");onRoom(m,code)}
+    else if(m.t==="live"&&onLive)onLive(m)};
    w.onclose=()=>{if(me===epoch)drop()};
    clearInterval(beat);beat=setInterval(check,25000);
   }

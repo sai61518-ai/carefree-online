@@ -77,7 +77,11 @@ window.NetUI=(box,o)=>{
   const t2=full&&!over&&r.seats.length>2&&o.turnSeat?o.turnSeat():-1;skip.hidden=!(t2>=0&&t2!==r.you&&!r.seats[t2].on);skip.disabled=!on;
   leave.textContent=ask==="leave"?"確定離開？":r?"離開房間":"取消"};
  const reset=()=>{ui.r=null;ui.line="";ui.sent=false;ask=""};
+ // 即時遊戲：送出自己的畫面、對手太久沒消息時請中間站判定
+ ui.live=m=>ui.full()&&ui.line==="on"&&room.send({t:"live",round:ui.r.round,...m});
+ ui.claim=()=>ui.r&&room.send({t:"claim",round:ui.r.round});
  const room=Net.open(o.game,{
+  onLive(m){if(ui.r&&m.round===ui.r.round)o.onLive?.(m)},
   onLine(s){ui.line=s;if(s!=="on")ui.sent=false;ui.draw();o.onLine()},
   onEnd(w){reset();o.onReset();ui.draw(WHY[w]??WHY.net)},
   onRoom(r,c){r.code=c;const first=!ui.r;ui.r=r;ui.sent=false;if(/room=/.test(location.hash))history.replaceState(null,"",location.pathname+location.search);if(first)msg.textContent="";o.onRoom(r);ui.draw()}});

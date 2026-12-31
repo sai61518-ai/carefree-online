@@ -4,6 +4,7 @@ import { GAMES } from "./games/index.js";
 const LIFE = 24 * 3600 * 1000;  // 沒有人動作多久後刪除
 const EMPTY = 10 * 60 * 1000;   // 開了房卻沒有人進來多久後刪除
 const MAX_MSG = 1000, AWAY = 60 * 1000, MAX_SOCKETS = 16, PER_SEC = 15;
+const LIVE_SEC = 20, STALE = 20 * 1000; // 即時遊戲：每秒最多轉送幾次、多久沒消息算離開
 
 const cleanName = s => [...String(s ?? "").replace(/[\p{C}\p{Z}\s]+/gu, " ").trim()].slice(0, 12).join("") || "玩家";
 
@@ -11,7 +12,7 @@ const cleanName = s => [...String(s ?? "").replace(/[\p{C}\p{Z}\s]+/gu, " ").tri
 export class Room extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
-    this.rate = new WeakMap();
+    this.rate = new WeakMap(); this.seen = {};
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
     ctx.blockConcurrencyWhile(async () => { this.r = await ctx.storage.get("room") ?? null; });
   }
@@ -50,8 +51,9 @@ export class Room extends DurableObject {
 
   async webSocketMessage(ws, raw) {
     if (typeof raw !== "string" || raw.length > MAX_MSG) return this.end(ws, "bad");
+    if (raw.startsWith('{"t":"live"')) return this.live(ws, raw);
     const now = Date.now(), q = this.rate.get(ws);
-    if (!q || now - q.t > 1000) this.rate.set(ws, { t: now, n: 1 });
+    if (!q || now - q.t > 1000) this.rate.set(ws, { ...q, t: now, n: 1 });
     else if (++q.n > PER_SEC) return this.end(ws, "bad");
     let m; try { m = JSON.parse(raw); } catch { return this.end(ws, "bad"); }
     if (!m || typeof m !== "object") return this.end(ws, "bad");
@@ -81,6 +83,13 @@ export class Room extends DurableObject {
       this.game.act(r.state, s, { a: "resign" });
       await this.save(); return this.all();
     }
+    // 即時遊戲：對手太久沒有送畫面（關掉、切出去、斷線），這局算他輸
+    if (m.t === "claim") {
+      const o = 1 - seat;
+      if (!this.game.live || r.state.over || !r.seats.every(Boolean) || m.round !== r.round || now - (this.seen[o] ??= now) < STALE) return this.tell(ws, seat);
+      this.game.act(r.state, o, { a: "away" });
+      await this.save(); return this.all();
+    }
     // 開房間的人用電腦補滿空位，至少要有兩位真人
     if (m.t === "fill") {
       if (!this.game.bot || r.seats.every(Boolean) || r.seats.findIndex(Boolean) !== seat || r.seats.filter(Boolean).length < 2) return this.tell(ws, seat);
@@ -103,7 +112,23 @@ export class Room extends DurableObject {
       await this.save(); return this.all();
     }
   }
-  next(round) { this.r.round = round; this.r.again = []; this.r.state = this.game.init(round, this.r.opt);
+  // 即時畫面只轉送給其他人，不寫入儲存區。網路塞住後會一次湧進很多則，超過的直接略過，不斷線
+  live(ws, raw) {
+    const seat = this.seatOf(ws), r = this.r, now = Date.now();
+    if (seat < 0 || !r || !this.game.live || !r.seats.every(Boolean)) return;
+    this.seen[seat] = now;
+    const q = this.rate.get(ws) ?? { t: 0, n: 0 };
+    if (!(now - q.lt <= 1000)) { q.lt = now; q.ln = 0; }
+    this.rate.set(ws, q);
+    if (++q.ln > LIVE_SEC) return;
+    let m; try { m = JSON.parse(raw); } catch { return; }
+    if (m.round !== r.round) return;
+    const v = this.game.live(r.state, m);
+    if (!v) return;
+    const out = JSON.stringify({ t: "live", round: r.round, seat, ...v });
+    for (const o of this.ctx.getWebSockets()) { const s = this.seatOf(o); if (s >= 0 && s !== seat) try { o.send(out); } catch {} }
+  }
+  next(round) { this.seen = {}; this.r.round = round; this.r.again = []; this.r.state = this.game.init(round, this.r.opt);
     if (this.game.bot) this.r.state.bots = this.r.seats.flatMap((s, i) => s?.bot ? [i] : []);
   }
   // 輪到電腦就排一步。有人在線上才走；休眠或更新後，任何人連回來會接著走
@@ -130,7 +155,7 @@ export class Room extends DurableObject {
       r.seats[seat] = { id: m.id, name: cleanName(m.name) };
       await this.save();
     }
-    delete r.seats[seat].off;
+    delete r.seats[seat].off; this.seen[seat] = Date.now();
     for (const o of this.ctx.getWebSockets()) if (o !== ws && this.seatOf(o) === seat) this.end(o, "moved");
     ws.serializeAttachment({ seat });
     this.all();
