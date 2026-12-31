@@ -396,19 +396,23 @@ function room(){const full=!!NU?.full();for(const k of['pz','re'])$(k).hidden=ne
  tip(st||(over?'這局結束':NU.r.state.out.includes(NU.r.you)?'你的塔沒了，可以繼續看':performance.now()-quiet>3000?'等中間站回應…':gone>=0?`${NU.nameOf(gone)} 離線，由電腦代打`:'先佔光所有人的塔就贏'))}
 function result(){const o=NU.r.state.over,me=o.w===NU.r.you,n=NU.nameOf(o.w);$('oh').textContent=me?'你贏了！':n+' 贏了';$('ot').textContent=o.why==='time'?'時間到，等級加起來最高的人贏':o.why==='resign'?(me?'對手認輸或離開了':'其他人認輸了'):me?'所有的塔都是你的':'再來一局討回來';$('on').textContent=NU.voted()?'等其他人按再來一局':'再來一局';$('o2').hidden=false;$('o2').textContent='離開';$('ov').hidden=false}
 function onRoom(r){const full=NU.full(),id=r.code+'/'+r.state.seed;
- if(!full){round='';over=false;$('ov').hidden=true;$('net').hidden=false;return room()}
+ if(!full){round='';over=false;$('ov').hidden=true;$('net').hidden=false;if(trial&&r.seats[r.you])setTimeout(()=>$('netbox').querySelector('.nfill').click());return room()}
+ trial=false;
  if(round!==id){round=id;s=arena(r.state.seed,r.seats.length);s.arena=true;s.T.forEach(t=>{if(t.o)t.o=who(t.o)});flip(s);going=true;paused=over=false;fx=[];drag=slice=skew=null;quiet=performance.now();bank=shown=0;$('ov').hidden=true;$('net').hidden=true;$('menu').hidden=true;fit();beep(560,.15)}
  if(r.state.over){if(!over){over=true;drag=slice=null;beep(r.state.over.w===r.you?880:150,.3)}result()}
  room()}
+// 試玩連結 #try2、#try3、#try4：自動開房，空位由電腦坐。上一場還沒打完就回到上一場
+let trial=/^#try[2-4]$/.test(location.hash);if(trial)want=location.hash[4];
+const borrow=()=>setTimeout(()=>{if(trial&&NU&&!NU.r&&!NU.line)$('netbox').querySelector('.nnew').click()},50);
 function vs(){if(net)return lobby(true);net=true;s=arena(1+Math.floor(Math.random()*1e6),2);s.T.forEach(t=>t.n=Math.floor(t.n));over=paused=false;going=false;fx=[];$('ov').hidden=true;$('menu').hidden=true;$('net').hidden=false;fit();NU.enter();room()}
 function solo(){net=false;round='';skew=null;NU.pause();$('net').hidden=true;$('o2').textContent='再玩一次';start();room();fit()}
-if(window.NetUI&&NetUI.on){NU=NetUI($('netbox'),{game:'gongta',title:'劃線攻塔',page:'g-gongta.html',opt:()=>want,optName:r=>r.seats.length+' 人對戰',dot:i=>HUE[who(i+1)-1],out:i=>!!NU?.r?.state.out.includes(i),over:()=>!!NU?.r?.state.over,
-  fill:()=>({lv:1}),fillName:()=>'普通',onRoom,onLive:news,onReset(){round='';skew=null;over=false;$('ov').hidden=true;if(net){$('net').hidden=false;room()}},onLine(){if(net)room()},onInvite(){if(!net)vs()}});
+if(window.NetUI&&NetUI.on){NU=NetUI($('netbox'),{game:'gongta',title:'劃線攻塔',page:'g-gongta.html',solo:true,opt:()=>want,optName:r=>r.seats.length+' 人對戰',dot:i=>HUE[who(i+1)-1],out:i=>!!NU?.r?.state.out.includes(i),over:()=>!!NU?.r?.state.over,
+  fill:()=>({lv:1}),fillName:()=>'普通',onRoom,onLive:news,onReset(){round='';skew=null;over=false;$('ov').hidden=true;if(net){$('net').hidden=false;room()}if(trial)borrow()},onLine(){if(net)room()},onInvite(){if(!net)vs()}});
  const many=()=>{for(const b of $('many').children)b.setAttribute('aria-pressed',b.dataset.n===want)};for(const b of $('many').children)b.onclick=()=>{want=b.dataset.n;many()};many();
  $('vs').onclick=vs;$('nx').onclick=()=>NU.full()?lobby(false):solo();
  $('nq').append(NetHelp('在劃線攻塔點右上角的「對戰」。',['每個人看到的自己都是藍色。','有人離線超過 10 秒，電腦會先代打，回來就接手。','一局最多 6 分鐘，時間到就比等級總和。']))}
 else $('vs').hidden=true;
-addEventListener('resize',fit);start();fit();if(NU&&(NetUI.invited()||Net.saved('gongta')))vs();requestAnimationFrame(frame);
+addEventListener('resize',fit);start();fit();if(NU&&(trial||NetUI.invited()||Net.saved('gongta'))){vs();if(trial)borrow()}requestAnimationFrame(frame);
 </script>
 <script src="back.js"></script>
 </body>

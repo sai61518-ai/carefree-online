@@ -10,7 +10,7 @@ export default {
   init: (round, o) => { const seed = 1 + Math.floor(Math.random() * 2147483646), n = o === "3" ? 3 : o === "4" ? 4 : 2; return { seed, n, out: [], over: null, sim: arena(seed, n), wait: {}, since: 0 }; },
   view: ({ seed, n, out, over }) => ({ seed, n, out, over }),
   snap: s => pack(s.sim),
-  bot: () => null, // 可以用電腦補位
+  bot: () => null, solo: true, // 可以用電腦補位，一位真人也行
   tick: TICK,
   act(s, seat, m) {
     if (s.over || m.a !== "resign" || s.out.includes(seat)) return false;
