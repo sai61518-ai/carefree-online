@@ -14,10 +14,10 @@ const css=document.createElement("style");css.textContent=`
 .netp .nw{display:flex;align-items:center;gap:8px;line-height:1.9}.netp .nw i{width:14px;height:14px;border-radius:50%;border:1px solid #43200a55;flex:none}
 .netp .nw b{overflow-wrap:anywhere}.netp .nw small{margin-left:auto;flex:none;font-size:13px;opacity:.75}
 .nethelp{position:fixed;inset:0;z-index:99;background:#0009;display:grid;place-items:center;padding:16px;overflow:auto}
-.nethelp>div{background:#fffdf5;color:#43200a;border-radius:16px;padding:18px;max-width:420px;width:100%;max-height:100%;overflow:auto;font-size:16px;line-height:1.6;text-align:left}
+.nethelp>div{background:var(--nh-bg,#fffdf5);color:var(--nh-ink,#43200a);border-radius:16px;padding:18px;max-width:420px;width:100%;max-height:100%;overflow:auto;font-size:16px;line-height:1.6;text-align:left}
 .nethelp h2{margin:0 0 8px;font-size:20px}.nethelp h3{margin:12px 0 2px;font-size:16px}.nethelp ol,.nethelp ul{margin:0;padding-left:22px}
-.nethelp button{display:block;width:100%;min-height:44px;margin-top:14px;border:0;border-radius:10px;background:#d9381e;color:#fff;font:inherit;font-weight:700;cursor:pointer}
-button.netq{width:32px;height:32px;min-width:32px;min-height:32px;padding:0;border:0;border-radius:50%;background:#d9381e;color:#fff;font:700 18px/32px sans-serif;cursor:pointer;flex:none}`;
+.nethelp button{display:block;width:100%;min-height:44px;margin-top:14px;border:0;border-radius:10px;background:var(--nh-go,#d9381e);color:var(--nh-on,#fff);font:inherit;font-weight:700;cursor:pointer}
+button.netq{width:32px;height:32px;min-width:32px;min-height:32px;padding:0;border:0;border-radius:50%;background:var(--nh-go,#d9381e);color:var(--nh-on,#fff);font:700 18px/32px sans-serif;cursor:pointer;flex:none}`;
 document.head.append(css);
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e};
 const plain=s=>String(s).replace(/\p{C}/gu,"").slice(0,24);
