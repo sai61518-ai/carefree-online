@@ -4,7 +4,7 @@ import { arena, tick, pack, link, cut, think, DT, TICK, LIMIT } from "./gongta-e
 const LEVEL = [[4, 5], [2.6, 3], [1.5, 1.5]]; // 電腦幾秒想一次、亂選的程度
 const alive = s => [...Array(s.n).keys()].filter(i => !s.out.includes(i));
 const force = (s, i) => s.sim.T.reduce((a, t) => a + (t.o === i + 1 ? t.n + .01 : 0), 0);
-const VER = 2; // 規則或戰況格式改了就加 1，跟 g-gongta.html 的 VER 一致
+const VER = 3; // 規則或戰況格式改了就加 1，跟 g-gongta.html 的 VER 一致
 export default {
   ver: VER,
   opts: ["2", "3", "4", "bot"], // bot＝兩人局，對手是電腦
