@@ -1,0 +1,861 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>毛線織圖</title>
+<meta name="claude:search" content="毛線織圖益智遊戲：點選盤面上的毛線球放進暫存區，毛線會自動把上方的像素圖一格一格織出來。有冰塊、隱藏色、繩子和重疊箱等機關，共 21 關。">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<style>
+:root{
+  --bg:#f7f4ea; --panel:#ffffff; --fg:#2b2a33; --muted:#78756b; --line:#e2dccb; --tile:#ffffff; --deep:#ebe6d6; --wood:#e3b07a; --wood2:#c98f55;
+  --accent:#ee6a3a; --accent-fg:#fff; --ok:#2fb36d; --warn:#d98a1c;
+  --slot:#e8e3d3; --shadow:0 2px 0 rgba(90,80,40,.14); --ice:rgba(150,205,255,.62); --rope:#b98a52; color-scheme:light;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font-family:"Noto Sans TC",system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;
+  padding-block:8px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  min-height:100vh;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+button{font:inherit;color:inherit;cursor:pointer}
+.wrap{max-width:1000px;margin:0 auto}
+h1{font-size:26px;margin:8px 0 2px;letter-spacing:.04em}
+.sub{color:var(--muted);margin:0 0 14px;font-size:14px}
+.flat .sp svg>*:not(.bd){display:none}
+.flat .sp svg{filter:none !important}
+.flat .sp .bd{stroke:rgba(0,0,0,.22);stroke-width:2}
+.flat .cell.lock .sp:not(.hid) svg{filter:none}
+@media(max-width:480px){.top .btn{padding:8px 9px;min-width:0}.top .t{font-size:14px}}
+.btn.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.btn{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 14px;box-shadow:var(--shadow);min-height:40px}
+.btn.primary{background:var(--accent);color:var(--accent-fg);border-color:transparent;font-weight:700}
+.btn:active{transform:translateY(1px)}
+/* 首頁 */
+.levels{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:8px}
+.lv{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:10px;text-align:left;box-shadow:var(--shadow);position:relative}
+.lv canvas{width:100%;aspect-ratio:1;display:block;border-radius:8px;background:var(--slot)}
+.lv b{display:block;margin-top:8px}
+.lv small{color:var(--muted)}
+.lv .star{position:absolute;right:12px;top:12px;font-size:18px}
+.homebar{display:flex;gap:8px;flex-wrap:wrap}
+/* 遊戲 */
+.top{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.top .t{flex:1;min-width:0;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stage{display:grid;gap:10px;grid-template-columns:1fr}
+@media (orientation:landscape) and (min-width:760px){
+  .stage{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
+}
+.left{display:flex;flex-direction:column;gap:10px;min-width:0}
+@media (orientation:landscape) and (min-width:760px){.left{position:sticky;top:8px}}
+.pic{background:var(--panel);border:0;border-left:12px solid var(--wood);border-right:12px solid var(--wood);box-shadow:inset 0 0 0 1px var(--wood2);border-radius:6px;padding:6px 4px;display:flex;justify-content:center;position:relative}
+.pic canvas{max-width:100%;display:block}
+.prog{position:absolute;right:12px;top:10px;font-size:12px;color:var(--muted);background:var(--panel);padding:0 6px;border-radius:8px}
+.tray{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:8px;display:grid;gap:6px;grid-template-columns:repeat(var(--cap),minmax(0,30px));justify-content:center;gap:4px}
+.slot{aspect-ratio:1;border-radius:8px;background:var(--slot);position:relative;display:grid;place-items:center;padding:3px}
+.sp{width:100%;height:100%;position:relative}
+.sp svg{width:100%;height:100%;display:block;filter:drop-shadow(0 2px 0 rgba(0,0,0,.22))}
+.sp .bd{fill:var(--c);stroke:rgba(40,30,90,.28);stroke-width:2}
+.sp .num{font:800 56px/1 "Noto Sans TC",system-ui,sans-serif;fill:#fff;text-anchor:middle;paint-order:stroke;stroke:rgba(40,30,90,.65);stroke-width:7px;stroke-linejoin:round}
+.tray .slot .sp{width:92%;height:92%}
+.tray .bar{position:absolute;left:12%;right:12%;bottom:1px;height:3px;border-radius:2px;background:rgba(0,0,0,.18);overflow:hidden}
+.tray .bar i{display:block;height:100%;width:calc(var(--p)*1%);background:var(--ok)}
+.tray .sp.wait svg{filter:saturate(.3) brightness(.95) drop-shadow(0 2px 0 rgba(0,0,0,.22))}
+.tray .sp.wait::after{content:"等";position:absolute;right:-4px;top:-4px;background:var(--warn);color:#fff;border-radius:8px;font-size:11px;padding:0 5px;z-index:3}
+.tray .sp.pop{animation:pop .25s ease-out}
+.sp.incoming{visibility:hidden}
+.sp.fly svg{filter:drop-shadow(0 4px 3px rgba(0,0,0,.25))}
+#threads{position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;z-index:15}
+#threads path.fl{animation:flow .45s linear infinite}
+@keyframes flow{to{stroke-dashoffset:10}}
+.sec{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;color:var(--muted);margin:2px 4px 4px}
+.sec b{color:var(--fg);font-size:14px}
+.legend{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;justify-content:center}
+.legend span{font-size:12px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:3px 8px;color:var(--muted)}
+@keyframes pop{from{transform:scale(.4)}to{transform:scale(1)}}
+.bpanel{background:var(--deep);border-radius:16px;padding:10px 8px 12px}
+.board{display:grid;gap:3px;grid-template-columns:repeat(var(--cols),minmax(0,1fr));width:100%;margin:0 auto;max-width:calc(var(--cols)*30px)}
+.cell{aspect-ratio:1;border-radius:8px;position:relative;padding:3px;background:var(--tile);border:0}
+.cell.empty{background:rgba(120,110,70,.07);border-radius:8px}
+.cell .sp,.cell .box{pointer-events:none}
+.cell.open{box-shadow:0 3px 0 rgba(0,0,0,.2)}
+.cell.lock .sp:not(.hid) .bd{fill:color-mix(in srgb,var(--c) 42%,#e6e6e6)}
+.cell.lock .sp:not(.hid){filter:none}
+.cell.lock{opacity:1}
+.cell.shake{animation:shake .3s}
+@keyframes shake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+.sp.hid{--c:#6f6b7d}
+.ice{position:absolute;inset:1px;border-radius:8px;pointer-events:none;overflow:hidden;background:linear-gradient(135deg,rgba(170,235,255,.5) 0%,rgba(60,200,250,.32) 45%,rgba(20,160,235,.42) 100%);border:2px solid #bff0ff;box-shadow:0 0 0 1px #1aa6e8,inset 0 0 8px rgba(255,255,255,.85)}
+.ice::before{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.75) 32% 38%,transparent 40% 62%,rgba(255,255,255,.55) 64% 67%,transparent 69%)}
+.ice .fl{position:absolute;left:1px;top:-1px;font-size:10px;color:#1d62b3;text-shadow:0 0 3px #fff}
+.ice .mm{position:absolute;right:0;bottom:0;min-width:13px;height:13px;border-radius:7px;background:#1d62b3;color:#fff;font-weight:800;font-size:9px;display:grid;place-items:center;padding:0 2px;border:1px solid #fff}
+.ice.cold .mm{background:#7a8aa0}
+.box{width:100%;height:100%;border-radius:8px;background:linear-gradient(#a99bf0,#8576df);border:2px solid #5e4fc4;position:relative;display:grid;place-items:center;box-shadow:0 3px 0 -1px #7767d4,0 3px 0 1px #5e4fc4,0 6px 0 -2px #6a5bcb,0 6px 0 0 #5e4fc4}
+.box .sp{width:66%;height:66%}
+.box .arr{position:absolute;z-index:3;width:13px;height:13px;border-radius:50%;background:#7a8aa0;color:#fff;font-size:7px;display:grid;place-items:center;border:1px solid #fff;line-height:1}
+.cell.open .box .arr{position:absolute;z-index:3;width:13px;height:13px;border-radius:50%;background:#7a8aa0;color:#fff;font-size:7px;display:grid;place-items:center;border:1px solid #fff;line-height:1}
+.box .arr.u{top:-6px;left:calc(50% - 7px)}.box .arr.d{bottom:-6px;left:calc(50% - 7px)}.box .arr.l{left:-6px;top:calc(50% - 7px)}.box .arr.r{right:-6px;top:calc(50% - 7px)}
+.box .cnt{position:absolute;left:-3px;top:-3px;z-index:3;min-width:13px;height:13px;border-radius:7px;background:#3d2f94;color:#fff;font-weight:800;font-size:9px;display:grid;place-items:center;padding:0 2px;border:1px solid #fff}
+.cell.rp::after{content:"";position:absolute;background:repeating-linear-gradient(45deg,#b98a52 0 3px,#8f6736 3px 6px);height:6px;border-radius:3px;z-index:2;pointer-events:none;border:1px solid #6b4a22}
+.cell.rp-r::after{right:-6px;width:12px;top:calc(50% - 3px)}
+.cell.rp-l::after{left:-6px;width:12px;top:calc(50% - 3px)}
+.cell.rp-d::after{bottom:-6px;height:12px;width:6px;left:calc(50% - 3px)}
+.cell.rp-u::after{top:-6px;height:12px;width:6px;left:calc(50% - 3px)}
+.toast{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:8px 14px;border-radius:20px;font-size:14px;z-index:20;max-width:90vw}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.5);display:grid;place-items:center;z-index:30;padding:16px}
+.dlg{background:var(--panel);border-radius:18px;padding:18px;max-width:460px;width:100%;max-height:86vh;overflow:auto;border:1px solid var(--line)}
+.dlg h2{margin:0 0 8px}
+.dlg p,.dlg li{line-height:1.6;font-size:14px}
+.dlg .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.dlg ul{padding-left:20px;margin:6px 0}
+</style>
+
+<div class="wrap" id="app"></div>
+<svg id="threads" aria-hidden="true"></svg>
+<div id="ovs"></div>
+<script>
+// <engine>
+const DIR = { u: [-1, 0], d: [1, 0], l: [0, -1], r: [0, 1] };
+const NB = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+
+function makeGame(def) {
+  const H = def.pic.length, W = def.pic[0].length;
+  const g = {
+    def, H, W,
+    pic: def.pic.map((r) => r.split('')),
+    knit: def.pic.map((r) => r.split('').map(() => false)),
+    stack: Array.from({ length: W }, (_, c) => def.pic.map((r, i) => ({ ch: r[c], r: i }))),
+    knitCount: 0, total: H * W, cur: H - 1,
+    rows: def.cells.length, cols: def.cells[0].length,
+    grid: def.cells.map((row) => row.map((cl) => (cl ? JSON.parse(JSON.stringify(cl)) : null))),
+    tray: [], cap: def.trayCap, nextId: 1, done: 0, taps: 0, steps: 0, status: 'playing',
+  };
+  g.spoolTotal = 0;
+  for (const row of g.grid) {
+    for (const cl of row) {
+      if (!cl) continue;
+      if (cl.k === 'i') cl.m = def.iceTaps || 4;
+      g.spoolTotal += cl.k === 'b' ? cl.st.length : 1;
+    }
+  }
+  advanceRow(g);
+  refreshWait(g);
+  evaluate(g);
+  return g;
+}
+
+// 圖案每一欄各自往下掉：每欄最下面還沒織的那格，就是這欄現在能織的格子
+function advanceRow(g) {}
+// 欄的織線順序：第 1、3、5… 欄由左到右，再回頭織第 2、4、6… 欄
+function knitOrder(W) {
+  const o = [];
+  for (let i = 0; i < W; i += 2) o.push(i);
+  for (let i = 1; i < W; i += 2) o.push(i);
+  return o;
+}
+// 選織哪一欄：先織「列數較下面」的格子（一列織完才輪到掉下來的上一列），同一列內照 1,3,5…再 2,4,6…
+function pickCol(g, ch, used) {
+  let best = -1, br = -1;
+  for (const i of knitOrder(g.W)) {
+    if (used && used.has(i)) continue;
+    const st = g.stack[i]; if (!st.length) continue;
+    const px = st[st.length - 1];
+    if (px.k || px.ch !== ch) continue;
+    if (px.r > br) { br = px.r; best = i; }
+  }
+  return best;
+}
+function fronts(g) {
+  const out = [];
+  for (let c = 0; c < g.W; c++) { const st = g.stack[c]; if (st.length && !st[st.length - 1].k) out.push({ c, ch: st[st.length - 1].ch }); }
+  return out;
+}
+
+// 最上方邊緣算空；左右與下方邊緣不算
+function emptyAt(g, r, c) {
+  if (r < 0) return true;
+  if (r >= g.rows || c < 0 || c >= g.cols) return false;
+  return g.grid[r][c] === null;
+}
+function exposedAt(g, r, c) {
+  return NB.some(([dr, dc]) => emptyAt(g, r + dr, c + dc));
+}
+// 重疊箱：出口那一格的位置（盤面外則回傳 null）
+function exitCell(g, r, c) {
+  const [dr, dc] = DIR[g.grid[r][c].d];
+  const nr = r + dr, nc = c + dc;
+  if (nr < 0 || nr >= g.rows || nc < 0 || nc >= g.cols) return null;
+  return [nr, nc];
+}
+function canTakeCell(g, r, c) {
+  const cl = g.grid[r][c];
+  if (!cl) return false;
+  if (cl.k === 'b') return false; // 重疊箱不能直接點
+  if (cl.k === 'i') return cl.m <= 0 && exposedAt(g, r, c);
+  return exposedAt(g, r, c); // 's' 與 'q'
+}
+function partnerOf(g, r, c) {
+  const cl = g.grid[r][c];
+  if (!cl || !cl.rp) return null;
+  for (const [dr, dc] of NB) {
+    const nr = r + dr, nc = c + dc;
+    if (nr < 0 || nr >= g.rows || nc < 0 || nc >= g.cols) continue;
+    const o = g.grid[nr][nc];
+    if (o && o.rp === cl.rp) return [nr, nc];
+  }
+  return null;
+}
+// 這一格現在能不能點（不管暫存區夠不夠位置）。回傳要拿走的格子與需要的位置數。
+function itemAt(g, r, c) {
+  const cl = g.grid[r][c];
+  if (!cl) return null;
+  const p = partnerOf(g, r, c);
+  if (p) {
+    if (canTakeCell(g, r, c) || canTakeCell(g, p[0], p[1])) return { cells: [[r, c], p], need: 2 };
+    return null;
+  }
+  return canTakeCell(g, r, c) ? { cells: [[r, c]], need: 1 } : null;
+}
+function freeSlots(g) { return g.cap - g.tray.length; }
+
+function listOptions(g) {
+  const out = [], seen = new Set();
+  for (let r = 0; r < g.rows; r++) {
+    for (let c = 0; c < g.cols; c++) {
+      const it = itemAt(g, r, c);
+      if (!it) continue;
+      const key = it.cells.map((x) => x.join(',')).sort().join('|');
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({ r, c, need: it.need, cells: it.cells });
+    }
+  }
+  return out;
+}
+
+// 目前每欄最下面那格的顏色與數量
+function rowNeeds(g) {
+  const need = {};
+  for (const f of fronts(g)) need[f.ch] = (need[f.ch] || 0) + 1;
+  return need;
+}
+function canKnitAny(g) {
+  const need = rowNeeds(g);
+  return g.tray.some((s) => s.rem > 0 && need[s.c]);
+}
+function refreshWait(g) {
+  const need = rowNeeds(g);
+  for (const s of g.tray) s.wait = s.rem > 0 && !need[s.c];
+}
+
+// 點一格。成功回傳 {ok:true, ids, cells}，失敗回傳 {ok:false, why}
+function tap(g, r, c) {
+  if (g.status !== 'playing') return { ok: false, why: 'ended' };
+  const cl = g.grid[r] && g.grid[r][c];
+  if (!cl) return { ok: false, why: 'empty' };
+  const it = itemAt(g, r, c);
+  if (!it) return { ok: false, why: cl.k === 'b' ? 'box' : cl.k === 'i' && exposedAt(g, r, c) ? 'frozen' : 'blocked' };
+  if (freeSlots(g) < it.need) return { ok: false, why: 'full' };
+
+  // 已經露出來的冰塊，在這次點擊之後少一格；這次才露出來的不算
+  const melting = [];
+  for (const row of g.grid) for (const x of row) if (x && x.k === 'i' && x.m > 0) melting.push(x);
+  const wasExposed = new Map();
+  for (let rr = 0; rr < g.rows; rr++) for (let cc = 0; cc < g.cols; cc++) {
+    const x = g.grid[rr][cc];
+    if (x && x.k === 'i' && x.m > 0) wasExposed.set(x, exposedAt(g, rr, cc));
+  }
+
+  const taken = [];
+  for (const [rr, cc] of it.cells) {
+    const x = g.grid[rr][cc];
+    taken.push({ c: x.c, n: x.n });
+    g.grid[rr][cc] = null;
+  }
+  // 重疊箱：出口指向剛被拿走的那一格，就把下一捆推進去；推完箱子消失
+  for (const [rr, cc] of it.cells) {
+    for (let br = 0; br < g.rows; br++) for (let bc = 0; bc < g.cols; bc++) {
+      const bx = g.grid[br][bc];
+      if (!bx || bx.k !== 'b') continue;
+      const e = exitCell(g, br, bc);
+      if (!e || e[0] !== rr || e[1] !== cc || g.grid[rr][cc] !== null) continue;
+      const nx = bx.st.shift();
+      g.grid[rr][cc] = { k: 's', c: nx.c, n: nx.n };
+      if (!bx.st.length) g.grid[br][bc] = null;
+    }
+  }
+  const ids = [];
+  for (const s of taken) {
+    const sp = { id: g.nextId++, c: s.c, rem: s.n, n: s.n, wait: false };
+    g.tray.push(sp);
+    ids.push(sp.id);
+  }
+  for (const x of melting) if (wasExposed.get(x)) x.m = Math.max(0, x.m - 1);
+  g.taps++;
+  refreshWait(g);
+  evaluate(g);
+  return { ok: true, ids, cells: it.cells };
+}
+
+// （已改成每一欄織完一格就自己往下掉；掉下來的格子排在原本那一列後面，見 pickCol）
+function dropRowIfDone(g) { return false; }
+// 每一步：每個暫存區裡的毛線球各織一針（只織目前那一列、同色、由左到右）
+function step(g) {
+  if (g.status !== 'playing') return false;
+  let did = false;
+  for (const s of g.tray) {
+    if (s.rem <= 0) continue;
+    const c = pickCol(g, s.c);
+    if (c < 0) continue;
+    const px = g.stack[c][g.stack[c].length - 1];
+    g.knit[px.r][c] = true; g.stack[c].pop(); s.rem--; g.knitCount++; did = true;
+  }
+  const before = g.tray.length;
+  g.tray = g.tray.filter((s) => s.rem > 0);
+  g.done += before - g.tray.length;
+  g.steps++;
+  refreshWait(g);
+  evaluate(g);
+  return did;
+}
+
+function stuck(g) {
+  if (canKnitAny(g)) return false;
+  const free = freeSlots(g);
+  if (free <= 0) return true;
+  for (const o of listOptions(g)) if (o.need <= free) return false;
+  return true;
+}
+function evaluate(g) {
+  if (g.status !== 'playing') return;
+  if (g.knitCount >= g.total) g.status = 'won';
+  else if (stuck(g)) g.status = 'lost';
+}
+
+</script>
+<script>
+// <levelgen>
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const MINN = 10;
+function splitInto(total, k, rng) {
+  // 把 total 分成 k 份，每份至少 MINN
+  if (k <= 1 || total < MINN * 2) return [total];
+  while (k * MINN > total) k--;
+  const parts = Array(k).fill(MINN);
+  let left = total - MINN * k;
+  while (left > 0) { parts[Math.floor(rng() * k)]++; left--; }
+  return parts;
+}
+
+function build(pic, rows, cols, spec, seed) {
+  const rng = mulberry32(seed);
+  const H = pic.pic.length, W = pic.pic[0].length;
+  const cnt = {};
+  for (const r of pic.pic) for (const ch of r) cnt[ch] = (cnt[ch] || 0) + 1;
+  const boxSizes = [];
+  for (let i = 0; i < (spec.boxes || 0); i++) boxSizes.push(2 + Math.floor(rng() * 2));
+  const S = rows * cols + boxSizes.reduce((a, b) => a + b - 1, 0);
+  const total = H * W, colors = Object.keys(cnt);
+  // 各色球數：依像素比例，至少 1
+  const k = {};
+  let sum = 0;
+  for (const c of colors) { k[c] = Math.max(1, Math.min(Math.floor(cnt[c] / MINN), Math.round(S * cnt[c] / total))); sum += k[c]; }
+  const order = colors.slice().sort((a, b) => cnt[b] - cnt[a]);
+  for (let i = 0; sum !== S && i < 5000; i++) {
+    const c = order[i % order.length];
+    if (sum < S && (k[c] + 1) * MINN <= cnt[c]) { k[c]++; sum++; }
+    else if (sum > S && k[c] > 1) { k[c]--; sum--; }
+  }
+  let spools = [];
+  const depthsOf = {};
+  if (spec.guide != null) for (let r = 0; r < H; r++) for (const ch of pic.pic[r]) (depthsOf[ch] = depthsOf[ch] || []).push(H - 1 - r);
+  for (const c of colors) {
+    const sizes = splitInto(cnt[c], k[c], rng);
+    const ds = depthsOf[c] ? depthsOf[c].sort((a, b) => a - b) : null;
+    let pos = 0;
+    for (const n of sizes) {
+      const sp = { c, n };
+      if (ds) { let sum = 0; for (let q = pos; q < pos + n; q++) sum += ds[q]; sp.key = sum / n; pos += n; }
+      spools.push(sp);
+    }
+  }
+  for (let i = spools.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [spools[i], spools[j]] = [spools[j], spools[i]]; }
+  // 分給箱子
+  const items = [];
+  for (const sz of boxSizes) {
+    const st = spools.splice(0, sz);
+    items.push({ k: 'b', d: 'udlr'[Math.floor(rng() * 4)], st });
+  }
+  for (const s of spools) items.push({ k: 's', c: s.c, n: s.n, key: s.key });
+  if (items.length !== rows * cols) return null;
+  for (let i = items.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [items[i], items[j]] = [items[j], items[i]]; }
+  if (spec.guide != null) {
+    // 每顆毛線依「它織的那段像素離圖案底部多遠」排序：越底下的越早出現在盤面上方；guide 越大越亂
+    const keyOf = (it) => {
+      const base = it.k === 'b' ? Math.min(...it.st.map((s) => s.key)) : it.key;
+      return base + (rng() + rng() + rng() - 1.5) * spec.guide * H;
+    };
+    for (const it of items) it._key = keyOf(it);
+    items.sort((a, b) => a._key - b._key);
+    for (const it of items) delete it._key;
+  }
+  for (const it of items) { delete it.key; if (it.st) for (const s of it.st) delete s.key; }
+  const cells = [];
+  for (let r = 0; r < rows; r++) cells.push(items.slice(r * cols, (r + 1) * cols));
+  // 重疊箱：出口要指向盤面內一格普通毛線（不重複），那顆毛線被點走後箱子才推出下一捆
+  const locked = new Set();
+  const DV = { u: [-1, 0], d: [1, 0], l: [0, -1], r: [0, 1] };
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) if (cells[r][c].k === 'b') {
+    const cand = Object.keys(DV).filter((d) => {
+      const tr = r + DV[d][0], tc = c + DV[d][1];
+      return tr >= 0 && tr < rows && tc >= 0 && tc < cols && cells[tr][tc].k === 's' && !locked.has(tr + ',' + tc);
+    });
+    if (!cand.length) return null;
+    const d = cand[Math.floor(rng() * cand.length)];
+    cells[r][c].d = d;
+    locked.add((r + DV[d][0]) + ',' + (c + DV[d][1]));
+  }
+  // 特殊格
+  const singles = [];
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) if (cells[r][c].k === 's' && !locked.has(r + ',' + c)) singles.push([r, c]);
+  const pick = () => { const i = Math.floor(rng() * singles.length); return singles.splice(i, 1)[0]; };
+  for (let i = 0; i < (spec.ice || 0) && singles.length; i++) { const [r, c] = pick(); cells[r][c].k = 'i'; }
+  for (let i = 0; i < (spec.hidden || 0) && singles.length; i++) { const [r, c] = pick(); cells[r][c].k = 'q'; }
+  let rp = 1;
+  for (let i = 0; i < (spec.ropes || 0); i++) {
+    const cand = [];
+    for (const [r, c] of singles) for (const [dr, dc] of [[0, 1], [1, 0]]) {
+      const nr = r + dr, nc = c + dc;
+      if (singles.some(([a, b]) => a === nr && b === nc)) cand.push([[r, c], [nr, nc]]);
+    }
+    if (!cand.length) break;
+    const [a, b] = cand[Math.floor(rng() * cand.length)];
+    cells[a[0]][a[1]].rp = rp; cells[b[0]][b[1]].rp = rp; rp++;
+    for (const p of [a, b]) singles.splice(singles.findIndex(([x, y]) => x === p[0] && y === p[1]), 1);
+  }
+  return { id: pic.id, title: pic.title, pic: pic.pic, palette: pic.palette, cells, trayCap: spec.cap, iceTaps: spec.iceTaps || 4 };
+}
+
+
+// 依「關卡設定 + 種子」排出一個盤面（跟離線驗證用的是同一支程式，所以種子一樣盤面就一樣）
+function makeLevelDef(meta, seed) {
+  const sp = meta.spec;
+  const d = build({ id: meta.id, title: meta.title, pic: meta.pic, palette: meta.palette }, sp.rows, sp.cols, sp, seed);
+  return d;
+}
+
+</script>
+<script>
+const LEVELS = [{"id":"gba_slime","title":"綠史萊姆","pic":["VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV","VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV","VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVccccVVVVV","ffffffffffffffffffffffffffffffccccccffff","ffffffffffffffffffffffffffffffccccccffff","ffffffggggggffffffffffffffffffccccccffff","fffggggggggggggfffffffffffffffccccccffff","ffgggggggggggggggffffffffffffffccccfffff","ffggggggggggggggffffffffffffffffffffffff","ffggggggggggggggffffffffffffffffffffffff","ffffffffffffffffffffffffffffggggggffffff","ffffffffffffffffffffffffffgggggggggggfff","ffffffffffffffffffffffffggggggggggggggff","fffffffffffCCCCCCCCCCCCCfgggggggggggggff","ffffffffffCggggddddddXXXCCCgggggggggggff","fffffffffCggggggdddddddXXXXCCfffffffffff","fffffffffCggggggddddddddXXXXXCffffffffff","ffffffffCddggggddddddddddgXXXXCfffffffff","fffffffCdddddddddddddddddggXXXXCffffffff","fffffffCddddddddddddddddddXXXXXXCfffffff","ffffffCPddddddddddddddddddXXXXXXPCffffff","ffffffCXddddddddddddddddddXXXXXXXCffffff","fffffCPXXddddggggdddddddggggXXXXXPCfffff","fffffCPXXXdddggCgdddddddggCgXXXXXPCfffff","dffffCPXXXXddgCCgddddddXgCCgXXXXXPCfffff","ddfffCPXXXXXXgCCgddddXXXgCCgXXXXXPCaaaaa","dddffCPXXWWWWgCCgXXXXXXXgCCWWWWXXPCaaaaa","ddddfCPXXWWWWXXXXCXXXXXCXXXWWWWXXPCaaaaa","aaaaaCPXXXXXXXXXXXCCCCCXXXXXXXXXXPCaaaaa","aaaaWCPXXXXXXXXXXXXXXXXXXXXXXXXXXPCaaaaa","aaaaWCPXXXXXXXXXXXXXXXXXXXXXXXXXXPCaggaa","aaaaaCPXXXXXXXXXXXXXXXXXXXXXXXXXXPCaggaa","UUUUUCPPPPPPPXXXXXXXXXXXXXXPPPPPPPCUUUUU","UUUUUUCCCCCPPPPPXXXXXXXXPPPPPCCCCCUUUUUU","UUUUUUUUUUUCCPPPPPPPPPPPPPPCCUUUUUUUUUUU","UUUUUUUUUUUUUCCCPPPPPPPPCCCUUUUUUUUUUUUU","UUUUUUUUUUUUUUUUCCCCCCCCUUUUUUUUUUUUUUUU","UUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUU","UUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUU","UUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUU"],"palette":{"V":["#6DB9F2","亮藍"],"c":["#FFD93B","黃"],"f":["#B5ECF5","淺青"],"g":["#FFFFFF","白"],"C":["#16301F","深綠1"],"d":["#A5F0A0","亮綠"],"X":["#6FD36B","眼綠"],"P":["#22A857","綠"],"a":["#B8E34B","黃綠"],"W":["#F29BB3","粉紅"],"U":["#D6A85A","深沙"]},"trayCap":5,"iceTaps":4,"spec":{"rows":8,"cols":6,"cap":5,"ice":2,"hidden":2,"ropes":0,"boxes":0,"guide":0.3},"seeds":[7919,15838,23757,31676,39595,47514,55433,63352,71271,79190]},{"id":"gba_dog","title":"橘小狗","pic":["ffffffffffffffffffffffffffffffffffffffff","fffffffffffffffggggfffffffffffffffffffff","fffccccfffffffgggggggfffffffffffffffffff","ffcccccDfffffgggggggggffffffffffDfffffff","ffccccDSDffffgggggggggffffffffgDSDggffff","ffccccDSSDfffggggDDDDDDfffffggDSSDgggggf","ffccccDSWSDDffDDDSSSSSSDDDggDDSWSDgggggg","fffcccDSWWSSDDSSSSSSSSSSSSDDSSWWSDgggggg","ffffffDSWWWSSSSYYYYYYSSSSSSSSWWWSDgggggg","ffffffDSWWWSSYYYYYYYYYYSSSSSSWWWSDffffff","ffffffDSWWSSYYYYYYYYYYYYSSSSSSWWSDffffff","ffffffDSWSSYYYYYYYYYYYYYYSSSSSSWSDffffff","fcffffDSWSSYYYYYYYYYYYYYYYYYSSSWSDfffcff","ffffffDSSSSSYYYYYYYYYYYYSSSSSSSSSDffffff","ffffffDSSSSSSgDYYYYYYYYSSSgDSSSSSDffffff","fggfffgDSSSggDDYYYYYYSSSSgDDgSSSDfffggff","ggggfggDSggggDDgggDDDDggggDDgggSDgfggggf","gggggggDggggggggggDDDDggggggggggDggggggg","gggZfggDggggggggggDDDDggggggggggDZfgggZf","gggZfcgDggggggggggggDgggggggggggDZfgggZf","gggZfggDggggggggggggDgggggggggggDZfgggZf","ZZZZZZZZDgggggggggDgDgDggggggggDZZZZZZZZ","ZZZZZZZZZDDgggggggDDDDDggggggDDZZZZZZZZZ","gggZfgggZfgDDSSSggggWWWWSSSDDfgggZfgggZf","gggZfgggZfggDSSSSSSSWWWWSSSDZfgggZfgggZf","gggZfgggZfggDSSSSSSSSSSSSSSDZfgggZfgggZf","gcgZfgggZfcDSSSSSSggggSSSSSSDfgggZfggcZf","gggZfgggZfDSSSSSggggggggSSSSSDgggZfgggZf","ZZZZZZZZZZDSSSSSggggggggSSSSSDZZZZZZZZZZ","ZZZZZZZZZZDSSSSggggggggggSSSSDZZZZZZZZZZ","gggZfgggZfDSSSSggggggggggSSSSDgggZfgggZf","aaaaaaaaaaDSSSSggggggggggSSSSDaaaaaaaaaa","ffffffffffDSSSSggggggggggSSSSDffffffffff","fffffcfffffDSSSSggggggggSSSSDfffcfffffff","ffffffffffDggggSggggggggSggggDffffffffff","UUUUUUUUUDggggggSSggggSSggggggDUUUUUUUUU","UUUUUUUUUDggggggSSSSSSSSggggggDUUUUUUUUU","UUUUUUUUUUDggggDDSSSSSSDDggggDUUUUUUUUUU","UUUUUUUUUUUDDDDUUDDDDDDUUDDDDUUUUUUUUUUU","UUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUU"],"palette":{"f":["#B5ECF5","淺青"],"g":["#FFFFFF","白"],"c":["#FFD93B","黃"],"D":["#4A2410","深棕"],"S":["#EE8F2E","橘2"],"W":["#F29BB3","粉紅"],"Y":["#FFB22E","火焰橘"],"Z":["#EBC9C4","奶油影"],"a":["#B8E34B","黃綠"],"U":["#D6A85A","深沙"]},"trayCap":5,"iceTaps":4,"spec":{"rows":8,"cols":7,"cap":5,"ice":3,"hidden":3,"ropes":1,"boxes":0,"guide":0.3},"seeds":[102947,166299,182137,261327,285084,427626,562249,681034,831495,1100741]},{"id":"gba_cat","title":"灰花貓","pic":["KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK","KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK","KeKeKeKeBeKeKeKeKeKeKeKeKeKeKeKBKeKeKeKe","KKKKKKKBGBKKKKKKKKKKKKKKKKKKKKBGBKKKKKKK","eggeeeeBGGBBeggeeeeggeeeeggeBBGGBeeeegge","eggeeeeBGGGGBggeeeeggeeeeggBGGGGBeeeegge","eggeWWeBGWGGGBBeWBBBBBBWeBBGGGWGBeWWegge","eggeWWeBGWWWGGGBBNNNNNNBBGGGWWWGBeWWegge","eggeeeeBGWWWWGNNNNNNNNNNNNGWWWWGBeeeegge","eggeeeeBGWWWNNeeeeeGGNNNNNNNWWWGBeeeegge","eggeeeeBGWWNeeeGeeeGGeNNGNNNNWWGBeeeegge","eggeeeeBGWNeeeeGeeeGGeeNGNNNNNWGBeeeegge","eggeeeeBGNeeeeeGeeeGGeeeGNNNNNNGBeeeegge","eggeeeeBGNNeeeeeeeeeeeeNNNNNNNNGBeeeegge","eggeWWeBNNNNXXXeeeeeeeNNNXXXNNNNBeWWegge","eggeWWeBNNNXXBgXeeeeNNNNXXBgXNNNBeWWegge","eggeeeeBNNNXXBBXNNNNNNNNXXBBXNNNBeeeegge","eggeeeeBNNNXXBBXNNNNNNNNXXBBXNNNBeeeegge","eggeeeeBGNNXXBBXNggggggNXXBBXNNGBeeeegge","eggeeeeBGNNNXBBggggWWWgggXBBNNNGBeeeegge","eggeeeBWWWWNNNNgggggBggggNNNNWWWWBeeegge","eggeeeBWWWWNNNNgggBBgBBggNNNNWWWWBBBegge","eggeWWeBBBGGNNNggggggggggNNNGGBBBGGGBgge","eggeWWeggeBGGGNNNggggggNNNGGGBeBGGGGGBge","eggeeeeggeeBGGGGGNNNNNNGGGGGBeeBGGggGBge","eggeeeeggeeBGNGGGGGGGGGGGGNGBeeeBGGGGBge","eggeeeeggeBGNNNNNggggggNNNNNGBeeBGGGGBge","eggeeeeggeBGNNNNggggggggNNNNGBBBBGGGGBge","eggeeeeggeBGNNNNggggggggNNNNGGGGGGGGGBge","eggeeeeggeBGNNNggggggggggNNNGGGGGGGGGBge","eggeWWeggeBGNNNggggggggggNNNGGGGGGGGGBge","eggeWWeggeBGNNNggggggggggNNNGGGGGGGGGBge","eeeeeeeeeeBGGNNggggggggggNNGGGGGGGGBBeee","eeeeeeeeeeBGGNNNggggggggNNNGGGGGGGBeeeee","TTTTTTTTTTBggggNggggggggNggggBBBBBTTTTTT","TTTTTTTTTBggggggGggggggGggggggBTTTTTTTTT","TTTTTTTTTBggggggGGGGGGGGggggggBTTTTTTTTT","TTTTTTTTTTBggggBBGGGGGGBBggggBTTTTTTTTTT","TTTTTTTTTTTBBBBTTBBBBBBTTBBBBTTTTTTTTTTT","TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT"],"palette":{"K":["#9B5CE0","紫"],"e":["#EBDDFB","淡紫"],"B":["#1D2350","夜空藍"],"G":["#5A5D6E","深灰"],"g":["#FFFFFF","白"],"W":["#F29BB3","粉紅"],"N":["#8E91A3","柏油灰"],"X":["#6FD36B","眼綠"],"T":["#C9A074","木地板"]},"trayCap":6,"iceTaps":4,"spec":{"rows":9,"cols":7,"cap":6,"ice":4,"hidden":4,"ropes":2,"boxes":2,"guide":0.3},"seeds":[7919,15838,23757,31676,39595,47514,55433,63352,71271,79190]},{"id":"gba_rocket","title":"小火箭","pic":["BBBBBBBBBBBBBBBBBBBAABBBBBBBBBBBBBBBBBBB","BBBBBBBBBBBBBBEEEEALLABBBBEEEEEEEgBBBBBB","BBBBgBBBBBBBEEEEEALLLLAEEEEEEEEEgggEEBBB","BBBgggBBBBBBEEgEEARLLLAEEEEEEEEEEgEEEEBB","BBBBgBKKBBBBBBEEALRLLLLAEEEEEEgEEEEEEEBB","BBBBgeKKKKBBBBBALRRLLLLLAEEEEEEEEEEEEBBB","BBBKeeeKKKKBBBBALRRRLLLLABEEEEEEEEEEEEEE","BBBeeeeeKKKBBBALRRRRLLLLLABBBEEEEcEEEEEE","BBKKeeeKKKKKBALLRRRRRLLLLLABBEEEcccEEEEE","QQKKKeKKKKKKQALRRRRRRLLLLLAcBBEEEcEEEEEE","QEEKKKKKKKKQALLRRRRRRLLLLLLABBBBBBBBBBBB","EEEEEEKKKKKALLLLLLLLLLLLLLLLABBBBBBBBBBB","EEEgEEKKKKBBALLLLLLLLLLLLLLABBBBBBBBBBgB","BEEBBBKKBBBBANeeeeeeeeeeeeNABBBBBBBBBggg","BBBBBBBBBBBgANeeeeeeeeeeeeNABBBBBEEgEEgB","EEEEEEEEBBBANeeeeEEEEEEeeeeNABBEEEEEEEEE","EEEEEEEEEEBANeeeEAAAVVEEeeeNABBEEEEEEEEE","EEEEEEEEEEBANeeeEAgAVVVEeeeNABBBBEEEEEEB","EEEEEEEEgBBANeeeEAAAVVVEeeeNABBBBBBBBBBB","BBBBBBBBBBBANeeeEVVVVVVEeeeNABBBBBBBBcBB","BBBBBBBBBBBANeeeEVVVVVVEeeeNABBBBBBEcccB","BBcEEEEEEEEANeeeEEVVVVEEeeeNABBBEEEEEcEE","EcccEEEEEEEANeeeeEEEEEEeeeeNABBBEEEEEEEE","EEcEEEcEEEALNeeeeeeeeeeeeeeNLABBBBBEEBBB","EEEEEcccEEALNNeeeeeeeeeeeeNNLABBBBBBBBBB","EEEEEEcEEALLNNeeeeeeeeeeeeNNLLABbbbbgBBB","BBBEEEEEEALRNLLLLLLLLLLLLLLNLLAbbbbgggBB","EEEEEEFFFALRNLLLLLLLLLLLLLLNLLAbbbUUgBBB","EEEFFFFFALRRNNNNNNNNNNNNNNNNLLLAbUgUUBBB","EEFFFFFFALRRNNNNNNNNNNNNNNNNLLLAbUUUUUBB","EEFFFgFALRLLLNNNNNNNNNNNNNNLLLLLAUUUUBBB","BBBFFFFALLLAAAANNeeeeeeNNAAAALLLAFFFFBBB","BBBBBBALAAABcFFANNNNNNNNAFFFFAAALAFFFFFF","EEEBBBBABBBcccEAQYNNNNYQAFFFFFFFAFFFFFFF","EEEEEEFFFFFEcEEEAQYYYYQAFFFFFFFFFFFFFFFF","EEEEFFFFFFFFFEEEEAQYYQAFFFFFFFFFFFFFFFFF","EEFFFFFFFFFFFFFFEAQYYQAFFFFFFFFFFFFFgEEF","FFFFFFFFFFFFFFFFFFAQQAFFFFFFFFFFFFFFFFFF","FFFFFFFFFFFFFFFFFFFAAFFFFFFFFFFFFFFFFFFF","FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF"],"palette":{"B":["#1D2350","夜空藍"],"A":["#100D18","墨黑"],"E":["#2F4C8F","深藍1"],"L":["#E8344E","紅"],"g":["#FFFFFF","白"],"R":["#FF7C80","淺紅"],"K":["#9B5CE0","紫"],"e":["#EBDDFB","淡紫"],"c":["#FFD93B","黃"],"Q":["#FF7A1A","橘1"],"N":["#8E91A3","柏油灰"],"V":["#6DB9F2","亮藍"],"b":["#F4D98E","沙"],"F":["#1F4DB3","深藍2"],"U":["#D6A85A","深沙"],"Y":["#FFB22E","火焰橘"]},"trayCap":8,"iceTaps":4,"spec":{"rows":10,"cols":8,"cap":8,"ice":2,"hidden":2,"ropes":1,"boxes":1,"guide":0.5},"seeds":[23757,95028,205894,300922,617682,776062,1029470,1037389,1425420,1552124]},{"id":"gba_cake","title":"草莓蛋糕","pic":["DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD","DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD","eeLLLeeeccceeeVVVeeeLLLeeeccceeeVVVeeeLL","eeLLLeeeccceeeVVVeeeLLLeeeccceeeVVVeeeLL","eeLLLeeeccceeeVVVeeeLLLeeeccceeeVVVeeeLL","eeeLeeeeeceeeeeVeeeeeLeeeeeceeeeeVeeeeeL","eeeLeeeeeceeeeeVeeeeeLeeeeeceeeeeVeeeeeL","eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","eeffeeeeeeffeeeeeeffeeeeeeffeeeeeeffeeee","eeffeeeeeeffeeeeeeffeeeeeeffeeeeeeffeeee","eeffggeeeeffeggeeeDDDDggeeffeeeggeffeeee","eeffggeeeeffeggeeDLLLLDgeeffeeeggeffeeee","WWWfeeeeeWWWDDDDDLLLLLLDDDDDWWeeeeffWWWe","WWWfeeeeeWWDLLLLDLLLLLLDLLLLDWeeeeffWWWe","WWWfeeeeeWDLLLLLLLLLLLLLLLLLLDeeeeffWWWe","eeffeeeeeeDLLLLLLLLLLLLLLLLLLDeeeeffeeee","eeffeeeeeeDLLLLLLgLLLLgLLLLLLDeeeeffeeee","eeffeeeDDDDLLLLLLggggggLLLLLLDDDDefggeee","eeffeeDZZZZZLLLLggggggggLLLLZZZZZDfggeee","eeffWWDZZZZZZggggggggggggggggggggDffeeee","eeffWWDggggggggggggggggggggggggggDDfeeee","eeffWDgggggggggggggggggggggggggggggDeeee","eeffeDgggggggggggggggggggggggggggggDeeee","eeffeDggggbggggbggggbggggbggggUggggDeeee","eeffgDggggbggggbggggbggggbggggbggggDeeee","eeffggDDbbbbbbbbbbbbbbbbbbbbbUUUDDDfeeee","WWWfeeeDbbbbbbbbbbbbbbbbbbbbbUUUDeffWWWe","WWWfeeeDLLLLLLLLLLLLLLLLLLLLLLLLDeffWWWe","WWWfeeeDLLLLLLLLLLLLLLLLLLLLLLLLDeffWWWe","eeffeeeDbbbbbbbbbbbbbbbbbbbbbUUUDeffeeee","eeffeeeDbbbbbbbbbbbbbbbbbbbbbUUUDeffeeee","eeffeDDDbbbbbbbbbbbbbbbbbbbbbUUUDDDggeee","eeeeDNNNbbbbbbbbbbbbbbbbbbbbbUUUNNNDgeee","UUUDeNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNeDUUU","UUUDeeeeeeNNNNNNNNNNNNNNNNNNNNeeeeeeDUUU","UUUUDDeeeeeeeeeeeeeeeeeeeeeeeeeeeeDDUUUU","UUUUUUDDDDDeeeeeeeeeeeeeeeeeeDDDDDUUUUUU","UUUUUUUUUUUDDDDDDDDDDDDDDDDDDUUUUUUUUUUU","UUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUU","UUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUU"],"palette":{"D":["#4A2410","深棕"],"e":["#EBDDFB","淡紫"],"L":["#E8344E","紅"],"c":["#FFD93B","黃"],"V":["#6DB9F2","亮藍"],"f":["#B5ECF5","淺青"],"g":["#FFFFFF","白"],"W":["#F29BB3","粉紅"],"Z":["#EBC9C4","奶油影"],"b":["#F4D98E","沙"],"U":["#D6A85A","深沙"],"N":["#8E91A3","柏油灰"]},"trayCap":6,"iceTaps":4,"spec":{"rows":10,"cols":8,"cap":6,"ice":6,"hidden":6,"ropes":3,"boxes":4,"guide":0.3},"seeds":[23757,31676,39595,47514,55433,63352,71271,87109,95028,102947]},{"id":"gba_chest","title":"寶箱","pic":["FFFFFFFBEEEEEEEBFFFFFFFBEEEEEEEBEEEEEEEB","FFFFFFFBEEEEEEEBFFFFFFFBEEEEEEEBEEEEEEEB","FFFFFFFBEEEEEEEBFFFFFFFBEEEEEEEBEEEEEEEB","FFYYYFFBEEEEEEEBFFFFFFFBEEEEEEEBEEEYYYEB","BBYYYBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBYYYBB","EYYcYYFFFFFBEEEEEEEBEEEEEEEBEEEEEEAYcYYE","EYcccYFFFFFBEEEEEEEBEEEEEEEBEEEEEAcAccYE","EEYcYAFFFFFBEEEEEEEBEEEEEEEBEEEEAcccAYEE","EEYYAgAFFFFBEEEEEEEBEEEEEEEBEEEEEAcAYYEE","BBBAgggABBBBBBBBBBBBBBBBBBBBBBBBBBABDDBB","FFFDAgABFFFFFFFAAAAAAAAAAEEEEEEBEEEEDDEB","FFFDDAFBFAAAAAAHHHHHHHHHHAAAAAABEEEEDDEB","FFFDDFFBANNGHHHTTTTTTTTTTHHHNNGAEEEEDDEB","FFFDDFFBANNGTTTTTTTTTTTTTTTTNNGgAEEEDDEB","BBBDDBBAcNNGTTTTTTTTTTTTTTTTNNgggABBDDBB","FFFDDEAcccNGTTTTTTTTTTTTTTTTNNGgAEEBDDFF","FFFBEEAHcNNGTTTTTTTTTTTTTTTTNNGTHAEBFFFF","FFFBEEAHTNNGTTTTTTTTTTTTTTTTNNGTHAEBFFFF","FFFBEAHHTNNGTTTTTTTTTTTTTTTTNNGTHHABFFFF","BBBBBAHHTNNGTTTTTTYYYYYTTTTTNNGTHHABBBBB","EEEEEADDDNNGDDDDDDYcccYDDDDDNNGDDDAFFFFB","EEEEEADDDNNGDDDDDDYcccYDDDDDNNGDDDAFFFFB","EEEEEAHHHNNGTTTTTTYcAcYTTTTTNNGHHHAFFFFB","EEEEEAHHHNNGHHHTTTYcAcYTTHHHNNGHHHAFFFFB","BBBBBAHHHNNGHHHHHHYcAcYHHHHHNNGHHHABBBBB","FFFBEAHHHNNGHHHHHHYcccYHHHHHNNGHHHABEEEE","FFFBEAHHHNNGHHHHHHYYYYYHHHHHNNGHHHABEEEE","FFFBEAHHHNNGHHHHHHHHHHHHHHHHNNGHHHABEEEE","FFFBEADDDNNGDDDDDDDDDDDDDDDDNNGDDDABEEEE","BBBBBADDDNNGDDDDDDDDDDDDDDDDNNGDDDABBBBB","EEEEEADDDNNGDDDDDDDDDDDDDDDDNNGDDDAEEEEB","EEEEEADDDNNGDDDDDDDDDDDDDDDDNNGDDDAEEEEB","AAAAAADDDNNGDDDDDDDDDDDDDDDDNNGDDDAAAAAA","TTTTTTDDDDDDDDDDDDDDDDDDDDDDDDDDDDTTTTTT","UUUUUUUUUUTTTTTTTTTTTTTTTTTTTTUUUUUUUUUU","UUUUUTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTUUUUU","UUUUUTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTUUUUU","UUUUUUUUUUTTTTTTTTTTTTTTTTTTTTUUUUUUUUUU","UUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUU","UUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUU"],"palette":{"F":["#1F4DB3","深藍2"],"B":["#1D2350","夜空藍"],"E":["#2F4C8F","深藍1"],"Y":["#FFB22E","火焰橘"],"c":["#FFD93B","黃"],"A":["#100D18","墨黑"],"g":["#FFFFFF","白"],"D":["#4A2410","深棕"],"H":["#8A5A2B","棕"],"N":["#8E91A3","柏油灰"],"G":["#5A5D6E","深灰"],"T":["#C9A074","木地板"],"U":["#D6A85A","深沙"]},"trayCap":6,"iceTaps":4,"spec":{"rows":10,"cols":8,"cap":6,"ice":4,"hidden":4,"ropes":2,"boxes":3,"guide":0.3},"seeds":[158380,380112,419707,427626,522654,855252,942361,1045308,1330392,1472934]},{"id":"gba_ghost","title":"小幽靈","pic":["BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB","BBBBBBBBBBBBBBBBBBBBBBBBEEEEBBBBBBBBBBBB","BBBBBBBBBBBBBBBEBBBBEEEEEEEEEEEEcBBBBBBB","BBBBBBBBBBBBBBEgEBBBEEEEEEEEEEEEccEbBBBB","EEEEEEEEEEBBBBBEBBBBBBBBEEEEcccccEgEbBBB","EEEEgEEEEEBBBBBBBEEEEEEBBBBBccccccEcbbBB","BBBBEBBBBBBBBBEEEggggggEEEBccccccccccbBB","BBBBBBBEBBBBBEggggggggggggEccccccccccbBB","BBBBBBEcEBBBEggggggggggggggEccccccccbbBB","BBBBBEcccEBEggggggggggggggggEcccccccbbBB","BBBBBBEcEBEgggggggggggggggeeeEcccccbbbBB","BBBBBBBEBEggggggggggggggggeeeeEccbbbbBBB","BBBBBBBBBEggggggggggggggggeeeeEbbbbbBBBB","BBBBBBBBBEggggggggggggggggeeeeEBBBBEBBBB","BEEEEEEEEgggggggggggggggggeeeeeEBBEeEBBB","EEEEEEEEEgggggggggggggggggeeeeeEBBBEBBBB","EEEEEEEEggggggggggggggggggeeeeeEEEEEEEEE","BEEEEEEEEgggggggggggggggggeeeeeEEEEEEEEE","BBBBBBBBEgggggAAAggggggAAAeeeeecEBBBBBBB","BBBBBBBBEgggggAAAggggggAAAeeeeeccEBBBBBB","BBBBBBBBEgggggAgAggggggAgAeeeeecEBBBBBBB","BBBEBBEEEgggggAAAggggggAAAeeeeeEEEBBBBBB","BBEgEEggggggggAAAggggggAAAeeeeeeeeEEEEEB","BBBEEgggggggggAAAggggggAAAeeeeeeeeeEEEEE","BBBBEggggggWggggggggggggggeeWeeeeeeEeEEE","BBBBBEgggWWWWWggggggggggggWWWWWeeeEEEEEB","EEEEEEEEEWWWWWggggggggggggWWWWWEEEBBBBBB","EEEEEEEEEggWggggggAAAAggggeeWeeEBBBBBBBB","BBBBBBBBEggggggggggAAgggggeeeeeEBBBBBBBB","BBBBBBEBEgggggggggggggggggeeeeeEBNNNNBBB","BBBBBEeEEeeeeeeeeeeeeeeeeeeeeeeENENNNNBB","BBBBBBEBEeeeeeeeeeeeeeeeeeeeeeeEEeENNNBB","BBBBQQBBEeeeeeeeEeeeeeeEeeeeeeeEBEENNNBB","CCQQQQQQBEEeeeEECEeeeeECEEeeeEECCEcENNBB","CCQQQQQQCCCEEECCCCEEEECCCCEEECCCEcccENCC","CCQQQQQQCCCCECCCCCCCCCCCCCCCCCCCCEcENNCC","CCQQQQQQCCCEeECCCCCCCCCCCCCCCCECCNENNNCC","CCCCQQCCCCCCECCCCCCCCCCCCCCCCEeECCCCCCCC","CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCECCCCCCCCC","CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC"],"palette":{"B":["#1D2350","夜空藍"],"E":["#2F4C8F","深藍1"],"c":["#FFD93B","黃"],"g":["#FFFFFF","白"],"b":["#F4D98E","沙"],"e":["#EBDDFB","淡紫"],"A":["#100D18","墨黑"],"W":["#F29BB3","粉紅"],"N":["#8E91A3","柏油灰"],"Q":["#FF7A1A","橘1"],"C":["#16301F","深綠1"]},"trayCap":6,"iceTaps":4,"spec":{"rows":10,"cols":8,"cap":6,"ice":5,"hidden":5,"ropes":3,"boxes":3,"guide":0.3},"seeds":[23757,47514,55433,63352,71271,87109,102947,110866,126704,134623]},{"id":"gba_frog","title":"青蛙","pic":["ffffffffffffffffffffffffffffffffffffffff","ffffffffffffffffffffffffffffffffffffffff","ffffccccffffffffffffffffffffffffffffffff","fffccccccfffffffffffffffffffffffffffffff","fffccccccfCCCCCffffffffffCCCCCggggffffff","fffccccccCPPPPPCffffffffCPPPPPCggggggfff","fffcccccCPPCCCPPCffffffCPPCCCPPCgggggggf","ffffcccCPCCggCCCPCffffCPCCCggCCPCgggggff","fffffffCPCggCACCPCCCCCCPCCACggCPCgggggff","fffffffCPCgCAAACPPPPPPPPCAAACgCPCfffffff","fffffffCPCgCACACPXXXPPPPCACACgCPCfffffff","fffafffCPCgCAAACPXXXXXPPCAAACgCPCfffafff","fffafffCPCCCAAACPXXXXXXPCAAACCCPCfffafff","ffHHHffCJPPCCAPPXXXXXXXPPPACCPPJCffHHHff","ffHHHffCPPPPPPPXXXXXXXPPPPPPPPPPCffHHHff","ffHHHfCJWWPPPPXXXXJXPJPPPPPPPPWWJCfHHHff","ffHHHfCWWWWPPPPPPPPPPPPPPPPPPWWWWCfHHHff","ffHHHfCWWWWPPPPPPPPPPPPPPPPPPWWWWCfHHHff","ffHHHfCJWWPPCPPPPPPPPPPPPPPCPPWWJCfHHHff","fffafffCJJPPPCCCCCCCCCCCCCCPPPJJCfffafff","fffafffCJJJPPPPPPPPPPPPPPPPPPJJJCfffafff","fffafffaCJJJJPPPPPPPPPPPPPPJJJJCffffafff","fffafffafCJJJJJJPPPPPPPPJJJJJJCfffffafff","fffafffaCJPPJJJJJJJJJJJJJJJJPPJCffffafff","fffafffaCJPPPPPJJJJJJJJJJPPPPPJCffffafff","fffafffaCJPPPPddddddddddddPPPPJCffffafff","fffafffaCJPPPPddddddddddddPPPPJCffffafff","fffafffaCJJPPPddddddddddddPPPJJCffffafff","fffafffaCJJPPPddddddddddddPPPJJCffffafff","gggggggggCJJPPddddddddddddPPJJCggggggggg","VVVVVVVVVCJJJPddddddddddddPJJJCVVVVVVVVV","VVVVVVVVVCPPPPPPddddddddPPPPPPCVVVVVVVVV","VVVVVVCCCPPPPPPPPddddddPPPPPPPPCCCVVVVVV","VVVVVCPPPPPPPPPPPJJJJJJPPPPPPPPPPPCVVVVV","VVVVCPPPPPPPPPPPJJJJJJJJPPPPPPPPPPPCVVVV","VVVCJPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPJCVVV","VVVCJJPPPPPPPPPPPPPPPPPPPPPPPPPPPPJJCVVV","VVVVCJJJJPPPPPPPPPPPPPPPPPPPPPPJJJJCVVVV","VVVVVCCJJJJJJJJJPPPPPPPPJJJJJJJJJCCVVVVV","VVVVVVVCCCJJJJJJJJJJJJJJJJJJJJCCCVVVVVVV"],"palette":{"f":["#B5ECF5","淺青"],"c":["#FFD93B","黃"],"C":["#16301F","深綠1"],"g":["#FFFFFF","白"],"P":["#22A857","綠"],"A":["#100D18","墨黑"],"X":["#6FD36B","眼綠"],"a":["#B8E34B","黃綠"],"H":["#8A5A2B","棕"],"J":["#17803F","深綠2"],"W":["#F29BB3","粉紅"],"d":["#A5F0A0","亮綠"],"V":["#6DB9F2","亮藍"]},"trayCap":6,"iceTaps":4,"spec":{"rows":10,"cols":8,"cap":6,"ice":5,"hidden":5,"ropes":3,"boxes":4,"guide":0.3},"seeds":[23757,31676,39595,47514,55433,71271,87109,95028,102947,110866]},{"id":"gba_penguin","title":"企鵝","pic":["VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV","VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV","VVVVVVggggggVVVVVVVVVVVVVVVVVVVVVVVVVVVV","VVVggggggggggggVVgVVVVVVVVVVVVVgVVVVVVVV","VVggggggggggggggAAAAAAAAVVVVggggggVVVVVV","VVggggggggggggAABBBBBBBBAAgggggggggggVVV","VVgggggggggggABBBBBBBBBBBBAgggggggggggVV","VVVVVVVVVVgVABBEEEEEEBBBBBBAggggggggggVV","VVVVVVVVVggABEEEEEEEEEEBBBBBAgggggggggVV","VVVVVVVVVVABEEEEEEEEEEEEBBBBBAVVVVVgggVV","VVVVVVVVVVABEEAEEEEEEEEEBABBBAVVVVVVgVVV","VVVVVVVVVVABEAAAEAAAAAAEAAABBAVVVVVVVVVV","VVVVVVVVVfABAAAAAggggggAAAAABAVVVVVVVVVV","VVVVVVgVfgABAAAAAggggggAAAAABAVVVVVVVVVV","VVVVVVVVfgABBAAAAggggggAAAABBAVVVVVVVVVV","VVVVVVVfgAABBAAAgAAAAAAgAAABBAAVVVVgVVVV","VVVVVVffAWWWBAggAQQQQQQAggABWWWAVVVVVVVV","VVVVVffAAWWWBAgggAQQQQAgggABWWWAAVVVVVVV","VVVVffABBBAEEBAAAAAQQAAAAABBBABBBAVVVVVV","VVVVffABBBEEELLLLLLLLLLLLLLBBBBBBAeeVVVV","VVgffABBBBLLLRRRRRRRRRRRRRRLLLBBBBAeeVVV","VVfffABBBLLLLLLLLLLLLLLLLLLLLLLBBBAeeeVV","VffeeABBBBLLLLLLLLLLLLLLLLLLLLBBBBAeeeeV","VfeeeABBBBBEELLLLLLLLLLRLLLBBBBBBBAeeeee","feeeeABBBBBEEAAAAAAAAAARLLLBBBBBBBAeeeee","eeeeeABBBBBEEAggggggggALRLLBBBBBBBAeeeee","eeeeeABBBBBEEAgggggggggARLLLBBBBBBAeeeee","eeeeeABBBBBBEAgggggggggALRLLBBBBBBAeegee","eeeeeABBBBBBEAggggggggggARLLLBBBBBAeeeee","eeeeeABBBBBBBAgggggggggggAABBBBBBBAeeeee","eeeeeeABBBBBBBAggggggggggABBBBBBBAeeeeee","eeeeeeABBBABBBAggggggggggABBBABBBAeeeeee","fffffffAAAABBBBAAggggggAABBBBAAAAfffffff","ggggggggggAQQQQQQAggggAQQQQQQAgggggggggg","gggggggggAQQQQQQQQAAAAQQQQQQQQAggggggggg","ggggggfffAQQQQQQQQBBBBQQQQQQQQAfffgggggg","ggggggffffAQQQQQQBBBBBBQQQQQQAffffgggggg","ggggggggggfAAAAAAAAAAAAAAAAAAfgggggggggg","gggggggggggggggggggggggggggggggggggggggg","gggggggggggggggggggggggggggggggggggggggg"],"palette":{"V":["#6DB9F2","亮藍"],"g":["#FFFFFF","白"],"A":["#100D18","墨黑"],"B":["#1D2350","夜空藍"],"E":["#2F4C8F","深藍1"],"f":["#B5ECF5","淺青"],"W":["#F29BB3","粉紅"],"Q":["#FF7A1A","橘1"],"L":["#E8344E","紅"],"e":["#EBDDFB","淡紫"],"R":["#FF7C80","淺紅"]},"trayCap":6,"iceTaps":4,"spec":{"rows":11,"cols":8,"cap":6,"ice":6,"hidden":6,"ropes":3,"boxes":4,"guide":0.3},"seeds":[7919,87109,110866,150461,182137,190056,205894,221732,229651,253408]},{"id":"gba_potion","title":"魔法藥水","pic":["eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","eeKKKeeeeeKKKeeeeeKKKeeeeeKKKeeeeeKKKeee","eeKKKeeggeKKKeeggeKKKeeggeKKKeeggeKKKeeg","eeKKKeeggeKKKeegAAAAAAAAgeKAAeeggeKKKeeg","eeeeeeeeeeeeeeeATTTTTTTTAeAffAeeeeeeeeee","eeeeeeeeeAeeeeeATTTTTTTTAeAffAeeeeeeeeee","eeeeeeeeAcAeeeeAHHHHHHHHAeeAAeeeeeeeeeee","eeeeeeeAcccAeeeAHHHHHHHHAeeeeeeeeeeeeeee","eeeeeeeeAcAeeeeADDDDDDDDAeeeeeeeeeeeeeee","eeeeeeKKKAeeeeKKAffffffAKeeeeeKAKeeeeeKK","eeeggeKKKeAAgeKKAfgffffAKeeggeAcAeeggeKK","eeeggeKKKAffAeKKAfgffffAKeeggAcccAeggeKK","eeeeeeeeeAffAeeeAfgffffAeeeeeeAcAeeeeeee","eeeeeeeeeeAAeeeeAfgffffAeeeeeeeAeeeeeeee","eeeeeeeeeeeeeeeeAfgffffAeeeeeeeAAeeeeeee","eeeeeeeAeeeeeeAAAfgffffAAAeeeeAffAeeeeee","eeeeeeAgAeeeeAffffgfffffffAeeeAffAeeeeee","eeKKKAgggAKKAffffffffffffffAKeeAAeKKKeee","eeKKKeAgAeKAfffgffffffffffffAeeggeKKKeeg","KKKKKKKAKKAffffggffffffffffffAKKKKKKKKKK","KeeKKKeeKAfffffggffffffffffffgAeeKKKeeKK","KeeKKKeeKAffffgggfffffffffffgggAeKKKeeKK","KKKKKKKKAfffffgggffffffffffffgfAKKKKKKKK","KKKKKKKKAOOOORgggRRRRRRRRRROOOOAKKKKKKKK","KKKeeKKKAOOOOOgggOOOOOOOOOOOOOOAKeeKKKee","KKKeeKKKAOOOOOOggOOOOOORROOOOOOAKeeKKKee","KKKKKKKKAOOOOOORROOOOOORROOOOOOAKKKKKKKK","KKKKKKKKAOOOOOORROOOOOOOOOOOOOOAKKKKKKKK","KeeKKKeeKAOOOOOOOOOOOORROOOOOOAeeKKKeeKK","KeeKKKeeKAOOOOOOOOOOOORROOOOOOAeeKKKeeKK","KKKKKKKKKKAOOOOOOORROOOOOOOOOAKKKKKKKKKK","AAAAAAAAAAAAOOOOOORROOOOOOOOAAAAAAAAAAAA","TTTTTTTTDDDDDOOOOOOOOOOOOOODDDDDTTTTTTTT","HHHHHHHHDDDDDDOOOOOOOOOOOODDDDDDHHHHHHHH","HHHHHHHHHHHHDDDDDOOOOOODDDDDHHHHHHHHHHHH","HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH","HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH","DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD","DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD"],"palette":{"e":["#EBDDFB","淡紫"],"K":["#9B5CE0","紫"],"g":["#FFFFFF","白"],"A":["#100D18","墨黑"],"T":["#C9A074","木地板"],"f":["#B5ECF5","淺青"],"c":["#FFD93B","黃"],"H":["#8A5A2B","棕"],"D":["#4A2410","深棕"],"O":["#F5589C","桃紅"],"R":["#FF7C80","淺紅"]},"trayCap":6,"iceTaps":4,"spec":{"rows":11,"cols":8,"cap":6,"ice":6,"hidden":6,"ropes":4,"boxes":5,"guide":0.3},"seeds":[593925,855252,1251202,1520448,1607557,2201482,2256915,2344024,2470728,2842921]},{"id":"gba_dragon","title":"小龍","pic":["bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","bbbbbbbbbbbbCbbbbbbbbbbbbbbCbbbbbbbbbbbb","bbbbbggggbbCgCbbbCCCCCCbbbCgCbbbbbbbbbbb","bbbbggggggCgggCbCQQQQQQCbCgggCbbggggbbbb","bbbgggggggCgggCbCQQQQQQCbCgggCbgggggggbb","bbbgggggggCggggCCPPPPPPCCggggCgggggggggb","bbbggggggggCCCPPPPPPPPPPPPCCCbgggggggggb","bbbbbbbbbbbbCXXXXXXXXPPPPPPCbbgggggggggb","bbbbbbbbbbbCXXXXXXXXXXPPPPPPCbbbbbbbbbbb","bbbbbbbbbbCXXXXXXXXXXXXPPPPPPCbbbbbbbbbb","bbbbbbbbbCJXXgggXXXXXXXPgggPPJCbbbbbbbbb","bbbbbbbbbCJPXgggXXXXXXPPgggPPJCbbbbbbbbb","bbbbbbbbbCJPggAAgXXXXPPgAAggPJCbbbbbbbbb","bbbbbbbbbCJPggAAgPPPPPPgAAggPJCbbbbbbbbb","bbbbbbbbbCJPPgAAPccccccPAAgPPJCbbbbbbbbb","bbbbbbbbCCJPPgggccccccccgggPPJCCbbbbbbbb","bbbbbbbCWWWWPPccccccccccccPPWWWWCbbbbbbb","bbbbbbbCWWWWPPccccJcccJcccPPWWWWCbbbbbbb","bbCbbbbbCCCJJPccccccccccccPJJCCCggbbbCbb","bCQCbbbbbbbCJJcccCcccccCccJJCbbggggbCQCb","bCQQCCbggbbbCJJcccCCCCCccJJCbbbTTTCCQQCb","bCQQQQCgggbCPPJJJccccccJJJPPCbTTTCQQQQCb","bbCQYQQCTTCPPPPPPJJJJJJPPPPPPCTTCQQYQCbb","bbCQYYYQCCJPPPPPPPccccPPPPPPPJCCQYYYQCbb","bbCQYYYYYQJPPPPPccccccccPPPPPJQYYYYYQCTb","bbCQQYYYYYJPPPPccccccccccPPPPJYYYYYQQCCT","bbCQQYYYYYJPPPPYYYYYYYYYYPPPPJYYYYYQQCQC","bTTCQYYQCCJPPPccccccccccccPPPJCCQYYQCQQC","TTTCQCCCTCJPPPccccccccccccPPPJCCCPPPPQQC","TTTTCTTTTCJPPPcYYYYYYYYYYcPPPJJJPPPPPPQC","TTTTTTTTTCJJPPccccccccccccPPJJJJPPPPPPCT","UUUUUUUUUUCJJPPccccccccccPPJJJJJJPPPPCUU","UUUUUUUUUUCCJJPYYYYYYYYYYPJJJJJJJJJJJCUU","UUUUUUUUUCPPPPPPccccccccPPPPPPJJJJJJCUUU","TTTTTTTTCPPPPPPPPJccccJPPPPPPPPJJJCCTTTT","UUUUUUUUCPPPPPPPPJJJJJJPPPPPPPPCCCUUUUUU","UUUUUUUTTCPPPPPPCCCCCCCCPPPPPPCTTUUUUUUU","UUUUUUUUUTCCCCCCTTTTTTTTCCCCCCTUUUUUUUUU","UUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUU","UUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUU"],"palette":{"b":["#F4D98E","沙"],"C":["#16301F","深綠1"],"g":["#FFFFFF","白"],"Q":["#FF7A1A","橘1"],"P":["#22A857","綠"],"X":["#6FD36B","眼綠"],"J":["#17803F","深綠2"],"A":["#100D18","墨黑"],"c":["#FFD93B","黃"],"W":["#F29BB3","粉紅"],"T":["#C9A074","木地板"],"Y":["#FFB22E","火焰橘"],"U":["#D6A85A","深沙"]},"trayCap":6,"iceTaps":4,"spec":{"rows":12,"cols":8,"cap":6,"ice":7,"hidden":7,"ropes":4,"boxes":5,"guide":0.3},"seeds":[39595,47514,134623,166299,174218,213813,229651,388031,403869,419707]},{"id":"tropical","title":"熱帶魚","pic":["fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffQQfffffffffffffffffffff","fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffQQfffffffffffffffffffff","ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffQccQffffffffffffffffffff","fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffQAcccQfffffffffffffffffff","fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffQAcccQfffffffffffffffffff","ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffQAAccccQffffffffffffffffff","fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffQAAAcccccQfffffffffffffffff","ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffQcAAAccccccQffffffffffffffff","ffcffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffQccAAAccccccAQfffffffffffffff","ffccffffffffffffffffIIIIIIIIffffffffffffffffffffffffffffffffffffffffffQcccAAAccccccAcQffffffffffffff","ffcccfffffVffVfffIIIIIIIIIIIIIIffffffffffffffVVffffffffffffffffffffffQccccAAAccccccAccQfffVfffffffff","ffccccVfffVfVffIIIIIIIIIIIIIIIIIIVfffffVfffffVffVfffffffffVffffffffffQccccAAAccccccAccQVfVfffffffffV","VVcccccfffVfVfIIIIIIIIIIIIIIIIIIggfVffffVVfffVVfVfffffVffVffffffffffVQcggcAAAccccccAccQffVffffVfffff","ffccccccfffffIIIIIIIIIIIIIIIIIIggggVffVfffffVfVffffVffffffffVfVffVffQcggggAAAccccccAcccQVfVfVVffffVf","ffcccccccVVfIIIIIIIIIIIIIIIIIIggAAAgffVVVVffVVVffVffffVVfffffVffVVVVQcggAgAAAccccccAcccQffVfffffffVV","VVccccccccVVIIIIIIIIIIIIIIIIIAggAAAgVVfVVVfVVVVfVVfVVVfVfffffffffVffQccggcAAAccccccAcccQVVVVfffVfVVf","VfcccccccccIIIIIIIIIIIIIIIIAAAAggggIIVVVfVVVffVfVfVfVVfVVVfffVVfVVfVQcccccAAAccccccAcccQVffVVVVVVVfV","VVcccccccccIIIIIIIIIIIIIIAAAAAAAggIIIffVVVVVfVVfVVVVVVfVVVVfVVVVfVVVQcccccAAAccccccAcccQVVVVVVVVVVVf","fVcccccccccIIIIIIIIIIIIAAAAAAAIIIIIIIVVVVVVVVVVVVVVVVVVVVVVVVVVfVVfVQcccccAAAccccccAcccQVVfVVVVVVVVV","VVcccccccccIIIIIIIIIIAAAAAAAIIIIIIIIIVVVVVVVVVVVVVVVVVVVVVVVVVVffVVVVQccccAAAccccccAccQVVVVVVVVVVVVV","VVccccccccVVIIIIIIIAAAAAAAIIIIIIIIIIVVVVVVVVVVVVVVVVVVVVVVVVVVffffVVVQccccAAAccccccAccQVVVVVVVVVVVVV","VVcccccccVVVIIIIIAAAAAAAIIIIIIIIIIIIVVVVVVVVVVVVVVVVVVVVVVVVVffVVffVVQccccAAAccccccAccQVVVVVVVVVVVVV","VVccccccVVVVVIIIAAAAAAIIIIIIIIIIIIIVVVVVVVVVVVVVVVVVVVVVVVVVVffVVfffVVQcccAAAccccccAcQVVVffVVVVVVVVV","VVcccccVVVVVVVIIAAAAIIIIIIIIIIIIIIVVVVVVVVVVVVVVVVVVVVVVVVVVVVffffffffVQccAAAccccccAQVVVffffVVVVVVVV","VVccccVVVVVVVVVIAAIIIIIIIIIIIIIIIVVVVVVAAAAAAAAAAVVVVVVVVVVVVVVffVVVVfVVQcAAAccccccQVVVffVVffVVVVVVV","VVcccVVVVVVVVVVVVIIIIIIIIIIIIIIVVVVVAAAQQQQQQQQAAAAAVVVVVVVVVVVffVVVVffVVQQAAccccQQVVVVffVVffVVVVVVV","VVccVVVVVVVVVVVVVVVVIIIIIIIIVVVVVVAAQQQQQQQQQQQAAgggAAVVVVVVVVVffVVVVffVVVVQAcccQVVVVVVVffffVVVVVVVV","VVcVVVVVVVVVVVVVVVVVVVVVVVVVVVVVAAAAQQQQQQQQQQQAAgggggAAVVVVVVVVfVVVVfVVVVVQAcccQVVVVVVVVffVVVVVVVVV","VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVAggAAQQQQQQQQQQQAAgggggggAVVVVVVVffffffVVVVVVQccQVVVVVVVVVVVVVVVVVVVV","VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVAgggAAQQQQQQQQQQQAAgggggggAAVVVVVVVVffVVVVVVVVQccQVVVVVVVVVVVVVVVVVVVV","VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVAgggAAQQQQQQQQQQQAAgggggggAAVVVVVVVVVVVVVVVVVVVQQVVVVVVVVVVVVVVVAVVVVV","VVVVVVVVVVVVVVVVVVVVVVVVVVVVVAggggAAQQQQQQQQQQQAAgggggggAAAVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVAAVVVVV","VVVVVVVVVVVVVVVVVVVVVVVVVVVVVAggggAAQQQQQQQQQQQAAgggggggAAAVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVAQAVVVVV","VVVVVVVVVVVVVVVVVVVVVVVVVVVVVAggggAAQQQQQQQQQQQAAgggggggAAAVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVAQQAVVVVV","VVVVVVVVVVVVVVVVVVVVVVVVVVVVVAggggAAQQQQQQQQQQQAAgggggggAAQAAVVVVVVVVVVVVVVVVVVVVVVVVVVVVVAQQQAVVVVV","VVVVVVVVVVVVVVVVVVVVVVVVVVVVVAggggAAQQQQQQQQQQQAAgggggggAAQQQAAVVVVVVVVVVVVVVVVVVVVVVVVVVAQQQQAVVVVV","VVVVVVVVVVVMVVVVVMMMVMVVVMVAAgggggAAQQQQQQQQQQQAAgggggggAAQQQQQAAVVVVVVVVVVVVVVMMVVVVVVVAQQQQQAVVVVV","VVVVVMVVVMVVVVVVMMVVVVVMVAAgggggggAAQQQQQQQQQQQAAgggggggAAQQQQQQQAAVVVMVVVVVVMVVVVVVVVAAQQQQQQAVVVVV","VVVMVVMVVVVVVMMVVVMMVVVVAAAgggggggAAQQQQQQQQQQQAAgggggggAAQQQQQQQQQAMVMVVMVMMVMVVVVMVAQQQQQQQQAVMVMV","MVVVVVVVMVVVVVVMMMVVVMMAQAAgggggggAAQQQQQQQQQQQAAgggggggAAQQQQQQQQQQAVMVVVVVVMMMVMMVAQQQQQQQQQAVMVMM","MVMVVMMVVMVVMMVVVVVMVAAQQAAgggggggAAQQQQQQQQQQQAAgggggggAAQQQQQQQQQQQAAMMMMMVVMVMVMAQQQQQQQQQQAMVMMV","VVMMVMMVMMVVMMVMVMMVAQQQQAAgggggggAAQQQQQQQQQQQAAgggggggAAQQQQQQQQQQQQQAVMMMMVVVVMAQQQQQQQQQQQAVMMMM","MMVMMVVMMMMMMMMVMVVMggggQAAgggggggAAQQQQQQQQQQQAAgggggggAAQQQQQQQQQQQQQAMMVMMVVVMAQQQQQQQQQQQQAMMMVM","MMMMVMMVVMVVMMVMMMggggggggAgggggggAAQQQQQQQQQQQAAgggggggAAQQQQQQQQQQQQQQAVMVMMMMAQQQQQQQQQQQQQAVMMVM","MMMMMMMMMMMVMMMMMMggAAggggAgggggggAAQQQQQQQQQQQAAgggggggAAQQQQQQQQQQQQQQQAMMVMMAAQQQQQQQQQQQQQAMMMMV","MMMMMMMMMMMMMMMMMggAAAAgggggggggggAAQQQQQQQQQQQAAgggggggAAQQQQQQQQQQQQQQQAMMMAAAAQQQQQQQQQQQQQAMMMMM","MMMMMMMMMMMMMMMMMggAAAAgggggggggggAAQQQQQQQQQQQAAgggggggAAQQQQQQQQQQQQQQQQAMAggAAQQQQQQQQQQQQQAMMMMM","MMMMMMMMMMMMMMMMMggAAAAgggggggggggAAQQQQQQQQQQQAAgggggggAAQQQQQQQQQQQQQQQQgAgggAAQQQQQQQQQQQQQAMMMMM","MMMMMMMffMMMMMMMAggAAAAgggggggggggAAQQQQQQQQQQQAAgggggggAAQQQQQQQQQQQQQQQQgggggAAQQQQQQQQQQQQQAMMMMM","MMMMMffffffMMMMMAQggAAggggAgggggggAAQQQQQQQQQQQAAgggggggAAQQQQQQQQQQQQQQQAgggggAAQQQQQQQQQQQQQAMMMMM","MMMMMfMMMMfMMMMMAQggggggggAgggggggAAQQQQQQQQQQQAAgggggggAAQQQQQQQQQQQQQQAAgggggAAQQQQQQQQQQQQQAMMMMM","MMMMffMMMMffMMMMAQQQggggQAAgggggggAAQQQQQccccccAAgggggggAAQQQQQQQQQQQQQQAAgggggAAQQQQQQQQQQQQQAMMMMM","MMMMffMMMMffMMMMAQQQQQQQQAAgggggggAAQQQccccccccAAgggggggAAQQQQQQQQQQQQQQAAgggggAAQQQQQQQQQQQQQAMMMMM","MMMMMfMMMMfMMMMMAQQQQQQQQAAgggggggAAQQcccccccccAAgggggggAAQQQQQQQQQQQQQQAAgggggAAQQQQQQQQQQQQQAMMMMM","MMMMMffffffMMMMMAQQQQQQQQAAgggggggAAQccccccccccAAgggggggAAQQQQQQQQQQQQQQQAgggggAAQQQQQQQQQQQQQAMMMMM","MMMMMMMffMMMMMMMAQQQQQQQQAAgggggggAAQccccccccccAAgggggggAAQQQQQQQQQQQQQQQQgggggAAQQQQQQQQQQQQQAMMMMM","MMMMMMMMMMMMMMMMMAAAQQQQQAAgggggggAAQccccccccccAAgggggggAAQQQQQQQQQQQQQQQQgAgggAAQQQQQQQQQQQQQAMMMMM","MMMMMMMMMMMMMMMMMAQQQQQQQAAgggggggAAQccccccccccAAgggggggAAQQQQQQQQQQQQQQQQAMAggAAQQQQQQQQQQQQQAMMMMM","MMMMMMMMMMMMMMMMMMAQQQQQQAAgggggggAAQQcccccccccAAgggggggAAQQQQQQQQQQQQQQQAMMMAAAAQQQQQQQQQQQQQAMMMMM","MMMMMMMMMMMMMMMMMMAQQQQQQAAgggggggAAQQQccccccccAAgggggggAAQQQQQQQQQQQQQQQAMMMMMAAQQQQQQQQQQQQQAMMMMM","MMMMMMMMMMMMMMMMMMMAQQQQQAAgggggggAAQQQQQccccccAAgggggggAAQQQQQQQQQQQQQQAMLLLMMLAQQQQQQQQQQQQQAPMMMM","MMMMMMMMMMMMMffOMMMMAQQQQAAgggggggAAQQQQQQQQQQQAAgggggggAAQQQQQQQQQQQQQAMMLLLMLLLAQQQQQQQQQQQQAPMMMM","MMFMPaPMMMOffffffMOOAQQQQAAgggggggAAQQQQQQQQQQQAAgggggggAAQQQQQQQQQQQQQAMMMLLLLLLMAQQQQQQQQQQQAaPMMM","MMMMPPaMFMffOOOOffOOOAAQQAAgggggggAAQQQQQQQQQQQAAgggggggAAQQQQQQQQQQQAAMMFMLLLLLMMMAQQQQQQQQQQAPaFFM","MMMMFPPPMFfOOOOOFfFOOOOAQAAgggggggAAQQQQQQQQQQQAAgggggggAAQQQQQQQQQQALLMFMMMLLLMMMMMAQQQQQQQQQALPMMM","MFFMOOOPFffOOOOMFffMOOOOAAAgggggggAAQQQQQQQQQQQAAgggggggAAQQQQQQQQQAFLLLFFFFLLLMMMMFMAQQQQQQQQALPPMM","FMFMOOOPPffMOOOMFffFFOOFFAAgggggggAAQQQQQQQQQQQAAgggggggAAQQQQQQQAAMFLLLMMMFLLLMMFFFMFAAQQQQQQALPPMF","MMFFMOOOPMfFOOFFFfMMMOOFFFFAAgggggAAQQQQQQQQQQQAAgggggggAAQQQQQAAFLLLLLLLMMMLLMMFMMFFMLLAQQQQQAPaPFM","MFFFFOOOOaffOOFMffFFFOOFFMOOOAAgggAAQQQQQQQQQQQAAgggggggAAQQQAAaFMLLLLLLLLLFLLFFFFFFFFLLMAQQQQALLLFM","MFOOOOOOOOFffffffFFFFOOFOOOOOOOAAAAAQQQQQQQQQQQAAgggggggAAQQAPPPFFMFMMMLLLLLLLFFFMMFFFLLFLAQQQALLLFM","FFOOOOOOOOOOOffFFFFFFOOOOOOOFMMFFFFAAAAQQQQQQQQAAgggggggAAQQAPPPMFFFFFFFFLLLLLFFFFFMFFLLLLLAQQAPPPFF","FFFFFFFFaOOOOOFFFFFFFOOOOOFFFFFFFPPFKKKAQQQQQQQAAgggggggAAQQAaPPFFFFFFFFFFFLLLLLFFFFFFLLLLLFAQAaPPFF","FFFFFFFFPaPOOOOOFFFFFOOOFFFFFFFFKKPFKKKAQQQQQQQAAgggggggAAQQAPaPFFFFFFFFFFFFLLLLFFFFFLLLLFFFFAAaPFFF","FFFFFFFFPPaFOOOOFFFFOOOOFFFFFKKKKKPFKKKKAQQQQQQAAgggggggAAQAFPPaFFFFFFFFFFFFLLLLFFFFLLLLLFFFFPAPaFFF","FFFFFFFFPPPPOOOOOFFFOOOOFFFFFKKKKKFFFKKKFAAQQQQAAgggggggAAAFFFPPPFFFFaPFFFFFFLLLLFFLLLLLFFFFFPPPPFFF","FFFFFFFFPPPPPOOOOOFOOOOFFFFFFFKKKKFFFFKKFFKAAAQAAgggggAAAFFFFFPPPFFFFFPaFFFFFLLLLFFLLLLLFFFFFPPPFFFF","FFFFFFFFaPPPFFOOOOOOOOOFFFKKFFFKKKFFFFKKKKKKKFAAAAAAAAFFFFFFFFaPPFFFFFPPFFFFFFLLLLLLLLLFFFFFFPPPFFFF","FFFFFFFFPaaPFFOOOOOOOOFFFFKKKFFPKKFFFFFKKKKFFFFFFFFFOOFFFFOOFFFPaPFFFFFPPFFFFFLLLLLLLLFFFFFFPaPFFFFF","FFFFFFFPPPaFFFFOOOOOOOFFFFFKKKKaKKFFFFFKKKFFFFFFFFFFOOFFFFOOFFFPPaFFFFFPPFFFFFFLLLLLLLFFFFFFPPPaFFFF","FFFFFFFPPPPFFFFOOOOOOFFFFKKKKKKKKKKKFFFKKKFFFFFFOOOFOOFFFFOOOOOFPPPFFFFFaPFFFFFLLLLLLFFFFFFPPPPPFFFF","FFFFFFFPPPFFFFFFOOOOOFFFFKKKKFKKKKKKKFKKKKFFFFFFOOOOOOFFFFOOOOOFPPPFFFFFPaFFFFFFLLLLFFFFFFFPPPPPFFFF","FFFFFFaPPPFFFFFFFOOOFFFFFFFFFPPFFKKKKKKKKKFFFFFFFOOOOOFFFFOOOOFFFaPPFFFFPPFFFFFFLLLLFFFFFFaPPFFPPFFF","FFFFFFPaaPFFFFFFFOOOFFFFFFFFFPPFFKKKKKKKKKFFFFFFFFFOOOOFFOOOFFFFFPaPFFFFFPPFFFFFLLLFFFFFFFPaPFFaPFFF","FFFFFPPPaFFFFFFFFOOOFFFFFFFFaPFFFFKKKKKKKFFFFFFFFFFFOOOFOOOFFFFFFFPPaFFFFPPFFFFFLLLFFFFFFFPPaFFFPaFF","FFFFFPPPPFFFFFFFFOOOFFFFFFFFPaFFFFFKKKKKKFFFFFFFFFFFFOOOOOOFFFFFFFPPPFFFFaPFFFFFLLLFFFFFFPPPFFFFPPFF","FFFFPPPPPFFFFFFFFOOOFFFFFFFFPPFFFFFFKKKKKFFFFFFFFFFFFOOOOOFFFFFFFFPPPFFFFPaFFFFFLLLFFFFFFPPPFFFFFPPF","FFFFaPPPPFFFFFFFFOOOFFFFFFFPPFFFFFFFFKKKKFFFFFFFFFFFFFOOOOFFFFFFFFFaPPFFFPPFFFFFLLLFFFFFFaPPFFFFFPPF","FFFPaPFaPFFFFFFFFOOOFFFFFFFPPFFFFFFFFKKKKFFFFFFFFFFFFFFOOOFFFFFFFFFPaPFFFPPFFFFLLLLFFFFFFPaPFFFFFFaP","FFFPPaFPaFFFFFFFFOOOFFFFFFFaPbbbbbbbbKKKKFFFFFFFFFFFFFFOOOFFFFFFFFFPPaFFbPPbbbbLLLLFFFFFFPPaFFFFFFPa","FFFPPPFPPFFFFFFFFOOOFFFFbUbbbbbbUUbUbbKKKbbFFFFFFFFFFFFOOOFFFFFFFFFPPPbbaPbbbbbLLLLbbbUFFPPPFFFFFFPP","bbPPPFFFPPFFFFFFFOOOFbbUbbbbUUUbUbbbbbKKKUbbUbFFFFFFFFFOOOFFFFFFFbbPPPUbbUbbbbbLLLbUUbUbbPPPFFFFFFFP","bbaPPbFFPPFFFFFFFOOOUbbbbbbbbbbbbbbUbbKKKKbbbbbbbbFFFFFOOOFFFbbbbbbaPPbbbbUbUbbLLLUbbUbbbbaPPUFFFFFP","bUbbbUbbaPbbbbbbbOOOUUUbbUbbUUbUbUbUbbKKKKbbbbbbbbbbbUbOOObbbbUbbUbbbbbbbbbUUbbLLLbbUUUbbbbbbbbbbbba","UbbbbbUbbbbbbbbbbOOObbUbbbUbbbbbUUUUbbbKKKbbUbbUUbbbbbbOOObbbbbbbbbbbbbUUbUbbbbLLLUbbbbbbUbbbUbbbbbb","bbUbbUbbbbUbbbbUbbbUbUbbbbbbbbbUbbbbUbbKKKbbbbUbbbbbbUbOOObbbbbbbbbUbUUbbUbbbbULLLbbbbbbbbbbbbbbbbUb","UbbbbUbbbbbbbbbbbbbUbUbUbbbbbbbbbbbbbbbKKKbbbbbbbUbbbUbOOObbbbbbUbbbbbbbbbbUUbbbbbbbbbbbbbbbbbbbUbbU","bbUbUUbUbUbbUbbbbbbUbbbbbUbbbbbbbbbbbbbbbbbbbbbbbbUbbbbOOObbbbbbbbbbbbbbbbUbbbbbbbUbbbbbbbbbbbbbbbbb","bbbbbbbbbbbbUbbbbbbUbbUbbbUbUbbbbbbbbbbbUbUUUUbbbbbbbUbbbUbbbbbbbbbbbbbbbbbUbbUbbbbbbbbUbbbbbbbbUbUb","bbbUbbbUbbbbbbbbbbbUbbbbbbUUUUbbbbbbbbbbUbbbbbbbbbbbbbbbbbbbbUbbbbbbbbUbbbbbbbbbbbbbbbbbbbbUbbbbbbbb","bbbbbbbbbbbbbUUbbUbbbbbbbbbbbbUbbbbbbbbbbbbbbbbUbbbbbbbbUUbbbbbbbbbbbbbbUbbUbbUUUbbbbUbbbUbUbbUbbbbb"],"palette":{"f":["#B5ECF5","淺青"],"Q":["#FF7A1A","橘1"],"c":["#FFD93B","黃"],"A":["#100D18","墨黑"],"I":["#2457F0","寶藍"],"V":["#6DB9F2","亮藍"],"g":["#FFFFFF","白"],"M":["#3A84E0","藍"],"L":["#E8344E","紅"],"P":["#22A857","綠"],"O":["#F5589C","桃紅"],"F":["#1F4DB3","深藍2"],"a":["#B8E34B","黃綠"],"K":["#9B5CE0","紫"],"b":["#F4D98E","沙"],"U":["#D6A85A","深沙"]},"trayCap":8,"iceTaps":4,"spec":{"rows":20,"cols":10,"cap":8,"ice":10,"hidden":10,"ropes":6,"boxes":8,"guide":0.25},"seeds":[79190,1069065,1211607,1243283,1781775,2351943,2613270,2930030,3634821,4664291]},{"id":"car","title":"小汽車","pic":["MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM","MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM","MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM","MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM","MMMMMMMMMMMQQQQQQMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMggggggggMMMMMMMMMMMMMMMMMMMMMMMMMMMM","MMMMMMMMQQQQQQQQQQQQMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMggggggggggggMMMMMMMMMMMMMMMMMMMMMMMMMM","MMMMMMMQQQQQQQQQQQQQQMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMggggggggggggggMMMMMMMMMMMMMMMMMMMMMMMMM","MMMMMMQQQQQccccccQQQQQMMMMMMMMMMMMMMMMMMMMMMMMMggggggMMMMMMMggggggggggggggggMMMMMMMMMMMMMMMMMMMMMMMM","MMVMMQQQQccccccccccQQQQMMMMMMMMMMMVMMMMMMMMMMggggggggggMMVMggggggggggggggggggMMMMMMMMMMMMMMMMMMMVMMM","MMMMQQQQccccccccccccQQQQMVMMMMMMMMMVMVMVMVMMgggggggggggggggggggggggggggggggggMMVMMMMMVMMMMMMMMVMVVMM","MMMQQQQccccccccccccccQQQQVMMVMVMMMMMMMMMMMMggggggggggggggggggggggggggggggggggVMMVMMVVMMMVVMVMMMMMMMV","VVMQQQccccccccccccccccQQQVVVMMMMMVMMVMVMMVVggggggggggggggggggggggggggggggggggMVVVVVVMVVMMVMMVMVMMVMV","MVMQQQccccccccccccccccQQQVVMVMVMMVVVMMMVVMVMggggggggggggggggggggggggggggggggMMVVMMVVMVMMVMVMMVVMVVMV","MVQQQccccccccccccccccccQQQVMVVMVMVVMMMMVVVVVVggggggggggggggggggggggggggggggVVMVVMVVMVMVVVVMVVVVMVVVV","MVQQQccccccccccccccccccQQQVVVVVVMVVVMMVVVVMVVMggggggggggggggggggggggggggggVMVVVVMVVVVVMVVMVVVVVVVVVV","MVQQQccccccccccccccccccQQQVVVVVVMVVVVVVVVMVVVVVgggggggggggggggggggggggggVVVVVMMVVVVVVVVVVVMVVVVVVVVV","VVQQQccccccccccccccccccQQQVVVVVVVVVVMVVVVVVVVVVVggggggggggggggggggggMVVVMVVVVVVVVVVVVVVVVVVVVVVVVVVV","VVQQQccccccccccccccccccQQQVVVVVVVVVVVVVVVVVVVVVVVggggggggggggggggggVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV","VVQQQccccccccccccccccccQQQVVVVVVVVVVVVVVVVVVVVVVVVVVVggggggggggVVVVVVVVVVVVVVVVVVVVVVVVVVggggggVVVVV","VVVQQQccccccccccccccccQQQVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVggggggggggVVV","VVVQQQccccccccccccccccQQQVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVggggggggggggVV","VVVQQQQccccccccccccccQQQQVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVggggggggggggVV","VVVVQQQQccccccccccccQQQQVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVggggggggggggggggVV","VVVVVQQQQccccccccccQQQQVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVgggggggggggggggggggVV","VVVVVVQQQQQccccccQQQQQVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVgggggggggggggggggggVVV","VVVVVVVQQQQQQQQQQQQQQVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVggggggggggggggggggVVVVV","VVVVVVVVQQQQQQQQQQQQVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVggggggggggggggggggVVVVV","VVVVVVVVVVVQQQQQQVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVggggggggggggggggVVVVVV","VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVggggggggggggggVVVVVVV","VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVggggggggVVVVVVVVVV","VVfVVVVVVVVVVVVVVVVVVVVVVVVfVVVVVVVVVVVVVVVVVVVfVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf","VfVVVffVVVfVVVfVVVVfVVVVVVVVfVfVVfVVVfVVVVVfVffVfVVVVVVVfVVVfVVVVVVVVVVVVVfVVVVVVVfVVVVfVVVVffVVVVVf","VVVVVVfVfVVVVVVVVVfVVfVVVffVVfVVVVVVVVfVVfVVVVfVfVVVffVVVVfVVVVVVVVVVVfVVffVVfVVVVVVVVfVVfffVfVfVVff","VfVVfffVVfVVVffVVfVVVVffVffffVVVVfVVAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAffVVffVVVVVfVVfVVfVVffffVfVVVVfVVV","ffffVfffVfVfVVVfVfVVffffVVVVVfVVVffALLLLLLLLLLLLLLLLLLLLLLLLLLLLLLAfVVfVfVVffVfffffVfVVVfVVVfVVVVVff","VfffVVffVfffVVfffVffVfVVVfVffffVffALLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLAVVVVffVfVVffVVVVffVfffffffVffVff","fffffffVfffffffVfVffVffffffVffVVffALLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLAfVVVVVVVfVVfffVfffffVffffVVfffV","fffffVfffffffVfffffffVVffffffffffALLLLLfffffggfLLLLffggfffffffggLLLLAfffVffffVfffVVffffVfVVffVffffff","fffffffVfffffffffffffffffffffffVALLLLLfffffggffLLLLfggfffffffggffLLLLAffffffffffffffffffffffffffffff","ffffffffffffffffffffffffffffffffALLLLLffffggfffLLLLggfffffffggffffLLLLAfffffffffffffffffffffffffffff","fffffffffffffffffffffffffffffffALLLLLffffggffffLLLLgfffffffggffffffLLLLAffffffffffffffffffffffffffff","ffffffffffffffffffffffffffffffALLLLLffffggfffffLLLLfffffffggfffffffLLLLAffffffffffffffffffffffffffff","ffffffffffffffffffffffffffffffALLLLLfffggffffffLLLLffffffggfffffffggLLLLAfffffffffffffffffffffffffff","fffffffffffffffffffffffffffffALLLLLfffggfffffffLLLLfffffggfffffffggffLLLLAffffffffffffffffffffffffff","ffffffffffffffffffffffffffffALLLLLfffggfffffffgLLLLffffggfffffffggffffLLLLAfffffffffffffffffffffffff","ffffffffffffffffffffffffffffALLLLLffggfffffffggLLLLfffggfffffffggffffffLLLLAffffffffffffffffffffffff","fffffffffffffffffffffffffffALLLLLffffffffffffffLLLLffffffffffffffffffffLLLLAfffffffffffffffffffffffJ","ffffffffffffffffffffffffffALLLLLfffffffffffffffLLLLfffffffffffffffffffffLLLLAffffffffffffffffffffJJJ","ffffffffffffffffffffffffffALLLLLfffffffffffffffLLLLffffffffffffffffffffffLLLLAfffffJJJJfffffffffJJJJ","fffffffffffffffffffffffffALLLLLffffffffffffffffLLLLfffffffffffffffffffffffLLLLAffaJJJJaJJfffffJJJJJJ","fffffffJJJaffffffffffffJALLLLLfffffffffffffffffLLLLfffffffffffffffffffffffLLLLAfaJJJJaJJJJffJJJJJJJJ","fffffJJJJaJJJfffffffffJJALLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLAJJJJaJJJJaJJJJJJJJJJ","ffffJJJJaJJJJaffffffJJJALLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLAJJaJJJJaJJJJJJJJJJJ","fffJJJTTTTJJaJJfffJJJJALLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLAAAAAaJJJJaJJJJaJJJJaJJ","fffJJTTTTTTaJJJfJJJJJaJALLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLAfJJJaJJJJaJJJJaJJJJaJJJ","ffJJJTTTTTTJJJJaXXJJAAALLLLLLLLLLLLLLLLLLLLLLLLLALLLLLLLLLLLLLLLLLLLLLLLALLLLAAAaJJJJaJJJJaJJJJaJJJJ","JJJJaTTTTTTJJJAAAAAALLLLLLLLLLLLLLLLLLLLLLLLLLLLALLLLLLLLLLLLLLLLLLLLLLLALLLLLLLAAAAAAAAJaJJJJaJJJJa","JJJaJTTTTTTJQQALLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLALLLLLLLLLLLLLLLLLLLLLLLALLLLLLLLLLLLLLAaJJJJaJJJJaJ","JTTTTJTTTTJQQQALLLLLLLLLLLLLLLLLLLLLLLLLLLcccccLALLLLLLLLLLLLLLLLLLLLLLLALLLLLLLLLLccccAcJJJaJJJJaJJ","TTTTTTaJJJQQAAQQLLLLLLLLLLLLLLLLLLLLLLLLLLcccccLALLLLLLLLLLLLLLLLLLLLLLLALLLLLLLLLcccccAccJaJJJJaJJJ","TTTTTTTJJJQAQQQQLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLALLLLLLLLLLLLLLLLLLLLLLLALLLLLLLLLccccccAcaJJJJaJJJJ","TTTTTTTJJaAQQQQQggggggggggggggggggggggggggggggggAgggggggggggggggggggggggAgggggggggcccccccAJJJJaJJJJa","TTTTTTTJaJAQQQQQggggggggggggggggggggggggggggggggAgggggggggggggggggggggggAgggggggggcccccccAJJJaJJJJaJ","TTTTTTTaJJAQQQQLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLALLLLLLLLLLLLLLLLLLLLLLLALLLLLLLLLLccccccAJJaJJJJaJJ","TTTTTTaJJJALQQLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLALLLLLLLLLLLLLLLLLLLLLLLALLLLLLLLLLLLLLLLAJaJJJJaJJJ","XTTTTTTTJJALLLLLLLLLLLLLAAAAAALLLLLLLLLLLLLLLLLLALLLLLLLLLLLLLLLLLLLLLAAAAAALLLLLLLLLLLLLAXJJJJaJJJJ","XXXTTTTTTHALLLLLLLLLLAAAAAAAAAAAALLLLLLLLLLLLLLLALLLLLLLLLLLLLLLLLLAAAAAAAAAAAALLLLLLLLLLAXXJJaJJJJa","XXXTTTTTTHALLLLLLLLLAAAAAAAAAAAAAALLLLLLLLLLLLLLALLLLLLLLLLLLLLLLLAAAAAAAAAAAAAALLLLLLLLLAXXXXJJJJXX","XXXTTTTTTHALLLLLLLLAAAAAAAAAAAAAAAALLLLLLLLLLLLLALLLLLLLLLLLLLLLLAAAAAAAAAAAAAAAALLLLLLLLAXXXXXHHXXX","XXXTTTTTTHXALLLLLLAAAAAAGGGGGGAAAAAALLLLLLLLLLLLALLLLLLLLLLLLLLLAAAAAAGGGGGGAAAAAALLLLLLAXXXXXXHHXXX","XXXXTTTTHHXXAALLLAAAAAGGGGGGGGGGAAAAALLLLLLLLLLLALLLLLLLLLLLLLLAAAAAGGGGGGGGGGAAAAALLLLAXXXXXXXHHXXX","XXXXXXXXHHXXXXALAAAAAGGGGGGGGGGGGAAAAALLLLLLLLLLALLLLLLLLLLLLLAAAAAGGGGGGGGGGGGAAAAALLLAXXXXXXXHHXXX","XXXXXXXXHHXXTTATAAAAGGGGTTTTTTGGGGAAAATTTTTTTTTTTTTTTTTTTTTTTTAAAAGGGGTTTTTTGGGGAAAATTTATTXXXXXHHXXX","XXXXXXXXHHXXTTATAAAAGGGTTTTTTTTGGGAAAATTTTTTTTTTTTTTTTTTTTTTTTAAAAGGGTTTTTTTTGGGAAAATTTATTXXXXXHHXXX","XXXXXXXXXXXXTTAAAAAGGGTTTTTTTTTTGGGAAAATTTTTTTTTTTTTTTTTTTTTTAAAAGGGTTTTTTTTTTGGGAAAATTATTXXXXXHHXXX","XXXXXXXXXXXXTTAAAAAGGGTTTTNNTTTTGGGAAAATTTTTTTTTTTTTTTTTTTTTTAAAAGGGTTTTNNTTTTGGGAAAAAAATTXXXXXHHXXX","XXXXXXXXXXXXXXXAAAAGGGTTTNNNNTTTGGGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGGGTTTNNNNTTTGGGAAAAXXXXXXXXXXXXXXX","TTTTTTTTTTTTTTTAAAAGGGTTTNNNNTTTGGGAAAATTTTTTTTTTTTTTTTTTTTTTAAAAGGGTTTNNNNTTTGGGAAAATTTTTTTTTTTTTTT","TTTTTTTTTTTTTTTAAAAGGGTTTTNNTTTTGGGAAAATTTTTTTTTTTTTTTTTTTTTTAAAAGGGTTTTNNTTTTGGGAAAATTTTTTTTTTTTTTT","NNNNNNNNNNNNNGGAAAAGGGTTTTTTTTTTGGGAAAAGNNNNNNNNNNNNNNNNNNNNNAAAAGGGTTTTTTTTTTGGGAAAANNNNNNNNNGNNNNN","NNNNNNNNNNGNGNNNAAAAGGGTTTTTTTTGGGAAAANNNNNNNNGNNNNNNNNNNNNNNNAAAAGGGTTTTTTTTGGGAAAANNNNNNNNNNGNNNNN","NNNNNNNNNNNNNNNNAAAAGGGGTTTTTTGGGGAAAANNNNNNNNNNNNNNNNNNNNNNGNAAAAGGGGTTTTTTGGGGAAAANNNGNNNNNNGNNNNN","NNNNNNNNNNNNNNNNAAAAAGGGGGGGGGGGGAAAAANNNNNNNNNNGNNGNNNNNNNNNNAAAAAGGGGGGGGGGGGAAAAANNNNNNNGNNGNNNNN","NNGNNNNNNNNNNNNNNAAAAAGGGGGGGGGGAAAAANNNNNNNNNNNNNNNNNNNNNNNNNNAAAAAGGGGGGGGGGAAAAANNNNNNNNNGNNNNNNN","NNNNGNNNNNNNNNNNNNAAAAAAGGGGGGAAAAAANNNGNNNNNNNNNNNNNNNNNNNNNNNNAAAAAAGGGGGGAAAAAANNNNNNNNNNNNNNNNNN","NNNNNNNNNNNGNNNGNNNAAAAAAAAAAAAAAAANNNGNNNNNNNNNNNNNNNNNNGGGGNNNNAAAAAAAAAAAAAAAANNGNNNNNNNNgNNNgNNN","NNNGNNNNNNNNNNNNNNNNAAAAAAAAAAAAAANNNNNNNNNNNNNNNGNNNNNNNGNNNNNNNNAAAAAAAAAAAAAANNGNNNNNNNNNQQNQQNNN","NNNNNNNNNNNNGNNNNNNNNAAAAAAAAAAAANNNNNGNNNNNNNGNNNNGNNNNNNNNNGNNNNNAAAAAAAAAAAANNNNNNNNNNNNNgggggNNN","NNNNNNNNNNNNNNNGNNGNNNGNAAAAAANNNNNNNNNNNNNNNNNNNNNNGNNNNNNNNNNNNNNNNNAAAAAANNNNNNNNNNNNNNNNQQQQQNNN","NNNNNNNNNNGNNNNNNNNNGNNNNNNNNNNNNNNGNNNNNNNNNNNNNNNNNNNNNNNGNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNgggggNNG","NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNGNNNNNNNNNNNNNNNGNNGNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNGNNNNNNNNNNNNNGNNN","NNNNNGNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNGNNGNNNNNNNNNNNNNNNNNNNNNNNNNNGNNNNNNNNNNNNNNNNNNNN","GNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNGNNNNNGNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNGNNNNGNNNNNNGNGGNNNNNN","gggggggggNNNNNNNgggggggggNNGNNNNgggggggggNNNNNNNgggggggggNNNNNNNgggggggggNNGNNNNgggggggggNNNNNNNgggg","gggggggggNNNNNNNgggggggggNNNNNNNgggggggggNNNNNNNgggggggggNNNNNNNgggggggggNNNNGNNgggggggggNNNNNNNgggg","NNNNGNNNNNNNNNNNNNNNGNNGNNNNGNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNGNNNGGNNNGNNNNNNGNNNNNNNNNNNNNGNNNNNNNN","NNNNNNGNNNGNNNNNNNGNNNNNNNNGNNNNNNNNNNNNNNNNNNGGNNNNNNNNNNNNNNNNNNNGNNNNNNNNNNNGNNNNNNNNNNNNNNNNGNNN","GNNNNNNNNNNNNNNGNNNNNNGNNNGNNNNNNNNGNNNNNNNNNNNNNNGNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNGN","NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNGNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNGNNNNNNNNNGNNNNNNNNGNNNNNNNNNNNNN","NNNNNNNNNNNNNNNNNGNNNNNNNNNNNNNGNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNGNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN"],"palette":{"M":["#3A84E0","藍"],"Q":["#FF7A1A","橘1"],"g":["#FFFFFF","白"],"c":["#FFD93B","黃"],"V":["#6DB9F2","亮藍"],"f":["#B5ECF5","淺青"],"A":["#100D18","墨黑"],"L":["#E8344E","紅"],"J":["#17803F","深綠2"],"a":["#B8E34B","黃綠"],"T":["#C9A074","木地板"],"X":["#6FD36B","眼綠"],"H":["#8A5A2B","棕"],"G":["#5A5D6E","深灰"],"N":["#8E91A3","柏油灰"]},"trayCap":8,"iceTaps":4,"spec":{"rows":20,"cols":10,"cap":8,"ice":10,"hidden":10,"ropes":6,"boxes":8,"guide":0.1},"seeds":[7919,31676,87109,95028,182137,229651,285084,356355,364274,411788]},{"id":"nono_mushroom","title":"紅蘑菇","pic":["ffffffffffffLLLLLLLLLLLLLLLLffffffffffff","ffffffffffffLLLLLLLLLLLLLLLLffffffffffff","ffffffffffffLLLLLLLLLLLLLLLLffffffffffff","ffffffffffffLLLLLLLLLLLLLLLLffffffffffff","ffffLLLLLLLLggggLLLLLLLLggggLLLLLLLLffff","ffffLLLLLLLLggggLLLLLLLLggggLLLLLLLLffff","ffffLLLLLLLLggggLLLLLLLLggggLLLLLLLLffff","ffffLLLLLLLLggggLLLLLLLLggggLLLLLLLLffff","LLLLggggLLLLLLLLLLLLLLLLLLLLLLLLggggLLLL","LLLLggggLLLLLLLLLLLLLLLLLLLLLLLLggggLLLL","LLLLggggLLLLLLLLLLLLLLLLLLLLLLLLggggLLLL","LLLLggggLLLLLLLLLLLLLLLLLLLLLLLLggggLLLL","LLLLLLLLLLLLggggLLLLLLLLggggLLLLLLLLLLLL","LLLLLLLLLLLLggggLLLLLLLLggggLLLLLLLLLLLL","LLLLLLLLLLLLggggLLLLLLLLggggLLLLLLLLLLLL","LLLLLLLLLLLLggggLLLLLLLLggggLLLLLLLLLLLL","LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL","LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL","LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL","LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL","aaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbaaaaaaaa","aaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbaaaaaaaa","aaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbaaaaaaaa","aaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbaaaaaaaa","aaaaaaaaaaaabbbbHHHHHHHHbbbbaaaaaaaaaaaa","aaaaaaaaaaaabbbbHHHHHHHHbbbbaaaaaaaaaaaa","aaaaaaaaaaaabbbbHHHHHHHHbbbbaaaaaaaaaaaa","aaaaaaaaaaaabbbbHHHHHHHHbbbbaaaaaaaaaaaa","aaaaaaaaaaaabbbbHHHHHHHHbbbbaaaaaaaaaaaa","aaaaaaaaaaaabbbbHHHHHHHHbbbbaaaaaaaaaaaa","aaaaaaaaaaaabbbbHHHHHHHHbbbbaaaaaaaaaaaa","aaaaaaaaaaaabbbbHHHHHHHHbbbbaaaaaaaaaaaa","aaaaaaaaaaaabbbbbbbbbbbbbbbbaaaaaaaaaaaa","aaaaaaaaaaaabbbbbbbbbbbbbbbbaaaaaaaaaaaa","aaaaaaaaaaaabbbbbbbbbbbbbbbbaaaaaaaaaaaa","aaaaaaaaaaaabbbbbbbbbbbbbbbbaaaaaaaaaaaa","aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],"palette":{"H":["#8A5A2B","棕"],"L":["#E8344E","紅"],"a":["#B8E34B","黃綠"],"b":["#F4D98E","沙"],"f":["#B5ECF5","淺青"],"g":["#FFFFFF","白"]},"trayCap":5,"iceTaps":4,"spec":{"rows":8,"cols":6,"cap":5,"ice":2,"hidden":2,"ropes":0,"boxes":0,"guide":0.3},"seeds":[7919,15838,23757,31676,39595,47514,55433,63352,71271,79190]},{"id":"nono_house","title":"紅屋頂小屋","pic":["VVVVVVVVVVVVVVVVLLLLLLLLVVVVVVVVVVVVVVVV","VVVVVVVVVVVVVVVVLLLLLLLLVVVVVVVVVVVVVVVV","VVVVVVVVVVVVVVVVLLLLLLLLVVVVVVVVVVVVVVVV","VVVVVVVVVVVVVVVVLLLLLLLLVVVVVVVVVVVVVVVV","VVVVVVVVVVVVLLLLLLLLLLLLLLLLVVVVHHHHVVVV","VVVVVVVVVVVVLLLLLLLLLLLLLLLLVVVVHHHHVVVV","VVVVVVVVVVVVLLLLLLLLLLLLLLLLVVVVHHHHVVVV","VVVVVVVVVVVVLLLLLLLLLLLLLLLLVVVVHHHHVVVV","VVVVVVVVLLLLLLLLLLLLLLLLLLLLLLLLHHHHVVVV","VVVVVVVVLLLLLLLLLLLLLLLLLLLLLLLLHHHHVVVV","VVVVVVVVLLLLLLLLLLLLLLLLLLLLLLLLHHHHVVVV","VVVVVVVVLLLLLLLLLLLLLLLLLLLLLLLLHHHHVVVV","VVVVLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLVVVV","VVVVLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLVVVV","VVVVLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLVVVV","VVVVLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLVVVV","LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL","LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL","LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL","LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL","aaaaTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTaaaa","aaaaTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTaaaa","aaaaTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTaaaa","aaaaTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTaaaa","aaaaTTTTTTTTccccccccTTTTDDDDTTTTTTTTaaaa","aaaaTTTTTTTTccccccccTTTTDDDDTTTTTTTTaaaa","aaaaTTTTTTTTccccccccTTTTDDDDTTTTTTTTaaaa","aaaaTTTTTTTTccccccccTTTTDDDDTTTTTTTTaaaa","aaaaTTTTTTTTccccccccTTTTDDDDTTTTTTTTaaaa","aaaaTTTTTTTTccccccccTTTTDDDDTTTTTTTTaaaa","aaaaTTTTTTTTccccccccTTTTDDDDTTTTTTTTaaaa","aaaaTTTTTTTTccccccccTTTTDDDDTTTTTTTTaaaa","aaaaTTTTTTTTccccccccTTTTDDDDTTTTTTTTaaaa","aaaaTTTTTTTTccccccccTTTTDDDDTTTTTTTTaaaa","aaaaTTTTTTTTccccccccTTTTDDDDTTTTTTTTaaaa","aaaaTTTTTTTTccccccccTTTTDDDDTTTTTTTTaaaa","aaaaTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTaaaa","aaaaTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTaaaa","aaaaTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTaaaa","aaaaTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTaaaa"],"palette":{"D":["#4A2410","深棕"],"H":["#8A5A2B","棕"],"L":["#E8344E","紅"],"T":["#C9A074","木地板"],"V":["#6DB9F2","亮藍"],"a":["#B8E34B","黃綠"],"c":["#FFD93B","黃"]},"trayCap":5,"iceTaps":4,"spec":{"rows":8,"cols":7,"cap":5,"ice":3,"hidden":3,"ropes":1,"boxes":0,"guide":0.3},"seeds":[7919,15838,23757,31676,39595,47514,55433,63352,71271,79190]},{"id":"nono_sailboat","title":"帆船","pic":["VVVVVVVVVVVVVVccVVVVVVVVVVVVVV","VVVVVVVVVVVVVVccVVVVVVVVVVVVVV","VVVVVVVVVVVVVVccccVVVVVVVVVVVV","VVVVVVVVVVVVVVccccVVVVVVVVVVVV","VVVVVVVVVVVVggccccVVVVVVVVVVVV","VVVVVVVVVVVVggccccVVVVVVVVVVVV","VVVVVVVVVVggVVccccccVVVVVVVVVV","VVVVVVVVVVggVVccccccVVVVVVVVVV","VVVVVVVVggggVVccccccccVVVVVVVV","VVVVVVVVggggVVccccccccVVVVVVVV","VVVVVVggggggVVccccccccccVVVVVV","VVVVVVggggggVVccccccccccVVVVVV","VVVVggggggggVVccccccccccccVVVV","VVVVggggggggVVccccccccccccVVVV","VVggggggggggVVccccccccccccccVV","VVggggggggggVVccccccccccccccVV","VVVVVVVVVVVVHHVVVVVVVVVVVVVVVV","VVVVVVVVVVVVHHVVVVVVVVVVVVVVVV","VVVVVVVVVVVVHHVVVVVVVVVVVVVVVV","VVVVVVVVVVVVHHVVVVVVVVVVVVVVVV","QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ","QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ","EEQQQQQQQQQQQQQQQQQQQQQQQQQQEE","EEQQQQQQQQQQQQQQQQQQQQQQQQQQEE","EEEEQQQQQQQQQQQQQQQQQQQQQQEEEE","EEEEQQQQQQQQQQQQQQQQQQQQQQEEEE","EEEEEEQQQQQQQQQQQQQQQQQQEEEEEE","EEEEEEQQQQQQQQQQQQQQQQQQEEEEEE","ggEEggEEggEEggEEggEEggEEggEEgg","ggEEggEEggEEggEEggEEggEEggEEgg"],"palette":{"E":["#2F4C8F","深藍1"],"H":["#8A5A2B","棕"],"Q":["#FF7A1A","橘1"],"V":["#6DB9F2","亮藍"],"c":["#FFD93B","黃"],"g":["#FFFFFF","白"]},"trayCap":5,"iceTaps":4,"spec":{"rows":7,"cols":6,"cap":5,"ice":3,"hidden":3,"ropes":1,"boxes":1,"guide":0.3},"seeds":[7919,15838,23757,31676,39595,47514,55433,63352,71271,79190]},{"id":"nono_tulip","title":"鬱金香","pic":["eeeeeeOOeeeeeeeeeeeeeeOOeeeeee","eeeeeeOOeeeeeeeeeeeeeeOOeeeeee","eeeeeeOOOOeeeeOOeeeeOOOOeeeeee","eeeeeeOOOOeeeeOOeeeeOOOOeeeeee","eeeeeeOOOOOOeeOOeeOOOOOOeeeeee","eeeeeeOOOOOOeeOOeeOOOOOOeeeeee","eeeeeeOOOOOOOOOOOOOOOOOOeeeeee","eeeeeeOOOOOOOOOOOOOOOOOOeeeeee","eeeeeeeeOOOOOOOOOOOOOOOOeeeeee","eeeeeeeeOOOOOOOOOOOOOOOOeeeeee","eeeeeeeeOOOOOOOOOOOOOOeeeeeeee","eeeeeeeeOOOOOOOOOOOOOOeeeeeeee","eeeeeeeeeeOOOOOOOOOOeeeeeeeeee","eeeeeeeeeeOOOOOOOOOOeeeeeeeeee","eeeeeeeeeeeeeePPeeeeeeeeeeeeee","eeeeeeeeeeeeeePPeeeeeeeeeeeeee","eeeeeeeeeeeeeePPeeeeeeeeeeeeee","eeeeeeeeeeeeeePPeeeeeeeeeeeeee","PPPPeeeeeeeeeePPeeeeeeeeeeeeee","PPPPeeeeeeeeeePPeeeeeeeeeeeeee","eePPPPeeeeeeeePPeeeeeeeeeePPPP","eePPPPeeeeeeeePPeeeeeeeeeePPPP","eePPPPPPeeeeeePPeeeeeePPPPPPPP","eePPPPPPeeeeeePPeeeeeePPPPPPPP","eeeePPPPPPPPeePPeePPPPPPPPPPee","eeeePPPPPPPPeePPeePPPPPPPPPPee","bbbbbbbbHHHHHHHHHHHHHHbbbbbbbb","bbbbbbbbHHHHHHHHHHHHHHbbbbbbbb","bbbbbbbbbbbbHHHHHHbbbbbbbbbbbb","bbbbbbbbbbbbHHHHHHbbbbbbbbbbbb"],"palette":{"H":["#8A5A2B","棕"],"O":["#F5589C","桃紅"],"P":["#22A857","綠"],"b":["#F4D98E","沙"],"e":["#EBDDFB","淡紫"]},"trayCap":5,"iceTaps":4,"spec":{"rows":7,"cols":6,"cap":5,"ice":3,"hidden":3,"ropes":2,"boxes":1,"guide":0.3},"seeds":[7919,15838,23757,31676,39595,47514,55433,63352,71271,79190]},{"id":"nono_panda","title":"熊貓","pic":["gggggggggggggggggggggggggggggggggggggggg","gggggggggggggggggggggggggggggggggggggggg","ggAAAAAAAAggggggggggggggggggggAAAAAAAAgg","ggAAAAAAAAggggggggggggggggggggAAAAAAAAgg","AAAAAAAAAAAAggggggggggggggggAAAAAAAAAAAA","AAAAAAAAAAAAggggggggggggggggAAAAAAAAAAAA","AAAAAAAAAAAAggggggggggggggggAAAAAAAAAAAA","AAAAAAAAAAAAggggggggggggggggAAAAAAAAAAAA","ggAAAAAAAAggggggggggggggggggggAAAAAAAAgg","ggAAAAAAAAggggggggggggggggggggAAAAAAAAgg","gggggggggggggggggggggggggggggggggggggggg","gggggggggggggggggggggggggggggggggggggggg","ggggggggggAAAAAAggggggggAAAAAAgggggggggg","ggggggggggAAAAAAggggggggAAAAAAgggggggggg","ggggggggAAAAAAAAAAggggAAAAAAAAAAgggggggg","ggggggggAAAAAAAAAAggggAAAAAAAAAAgggggggg","ggggggggAAAAggAAAAggggAAAAggAAAAgggggggg","ggggggggAAAAggAAAAggggAAAAggAAAAgggggggg","ggggggggAAAAAAAAAAggggAAAAAAAAAAgggggggg","ggggggggAAAAAAAAAAggggAAAAAAAAAAgggggggg","ggggggggggAAAAAAggggggggAAAAAAgggggggggg","ggggggggggAAAAAAggggggggAAAAAAgggggggggg","ggggggggggggggggggWWWWgggggggggggggggggg","ggggggggggggggggggWWWWgggggggggggggggggg","ggggggggggggggggWWWWWWWWgggggggggggggggg","ggggggggggggggggWWWWWWWWgggggggggggggggg","ggggggggggggggggggWWWWgggggggggggggggggg","ggggggggggggggggggWWWWgggggggggggggggggg","ggggggggggggggggAAggggAAgggggggggggggggg","ggggggggggggggggAAggggAAgggggggggggggggg","ggggggggggggggggggAAAAgggggggggggggggggg","ggggggggggggggggggAAAAgggggggggggggggggg","aaaaaaAAAAAAAAaaaaaaaaaaaaAAAAAAAAaaaaaa","aaaaaaAAAAAAAAaaaaaaaaaaaaAAAAAAAAaaaaaa","aaAAAAAAAAAAAAAAAAaaaaAAAAAAAAAAAAAAAAaa","aaAAAAAAAAAAAAAAAAaaaaAAAAAAAAAAAAAAAAaa","AAAAAAAAAAAAAAAAAAAAaaAAAAAAAAAAAAAAAAAA","AAAAAAAAAAAAAAAAAAAAaaAAAAAAAAAAAAAAAAAA","AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"],"palette":{"A":["#100D18","墨黑"],"W":["#F29BB3","粉紅"],"a":["#B8E34B","黃綠"],"g":["#FFFFFF","白"]},"trayCap":6,"iceTaps":4,"spec":{"rows":9,"cols":7,"cap":6,"ice":4,"hidden":4,"ropes":2,"boxes":2,"guide":0.3},"seeds":[7919,15838,23757,31676,39595,47514,55433,63352,71271,79190]},{"id":"nono_lighthouse","title":"燈塔","pic":["BBBBBBBBBBBBBBBBBBLLLLBBBBBBBBBBBBBBBBBB","BBBBBBBBBBBBBBBBBBLLLLBBBBBBBBBBBBBBBBBB","BBBBBBBBBBBBBBBBLLLLLLLLBBBBBBBBBBBBBBBB","BBBBBBBBBBBBBBBBLLLLLLLLBBBBBBBBBBBBBBBB","BBBBBBBBBBBBBBLLLLLLLLLLLLBBBBBBBBBBBBBB","BBBBBBBBBBBBBBLLLLLLLLLLLLBBBBBBBBBBBBBB","ccBBBBBBBBBBBBggccccccccggBBBBBBBBBBBBcc","ccBBBBBBBBBBBBggccccccccggBBBBBBBBBBBBcc","ccccccBBBBBBBBggccggggccggBBBBBBBBccccBB","ccccccBBBBBBBBggccggggccggBBBBBBBBccccBB","BBBBBBccccBBBBggccccccccggBBBBccccBBBBcc","BBBBBBccccBBBBggccccccccggBBBBccccBBBBcc","BBBBBBBBBBLLLLLLLLLLLLLLLLLLLLBBBBBBBBBB","BBBBBBBBBBLLLLLLLLLLLLLLLLLLLLBBBBBBBBBB","BBBBBBBBBBBBBBBBggggggggBBBBBBBBBBBBBBBB","BBBBBBBBBBBBBBBBggggggggBBBBBBBBBBBBBBBB","BBBBBBBBBBBBBBBBggNNNNggBBBBBBBBBBBBBBBB","BBBBBBBBBBBBBBBBggNNNNggBBBBBBBBBBBBBBBB","BBBBBBBBBBBBBBBBggggggggBBBBBBBBBBBBBBBB","BBBBBBBBBBBBBBBBggggggggBBBBBBBBBBBBBBBB","BBBBBBBBBBBBBBLLLLLLLLLLLLBBBBBBBBBBBBBB","BBBBBBBBBBBBBBLLLLLLLLLLLLBBBBBBBBBBBBBB","BBBBBBBBBBBBBBLLNNNNNNNNLLBBBBBBBBBBBBBB","BBBBBBBBBBBBBBLLNNNNNNNNLLBBBBBBBBBBBBBB","BBBBBBBBBBBBBBLLLLLLLLLLLLBBBBBBBBBBBBBB","BBBBBBBBBBBBBBLLLLLLLLLLLLBBBBBBBBBBBBBB","BBBBBBBBBBBBggggggggggggggggBBBBBBBBBBBB","BBBBBBBBBBBBggggggggggggggggBBBBBBBBBBBB","BBBBBBBBBBBBggNNNNNNNNNNNNggBBBBBBBBBBBB","BBBBBBBBBBBBggNNNNNNNNNNNNggBBBBBBBBBBBB","BBBBBBBBBBBBggggggggggggggggBBBBBBBBBBBB","BBBBBBBBBBBBggggggggggggggggBBBBBBBBBBBB","BBBBBBBBBBLLLLLLLLLLLLLLLLLLLLBBBBBBBBBB","BBBBBBBBBBLLLLLLLLLLLLLLLLLLLLBBBBBBBBBB","BBBBBBBBBBLLNNNNNNLLLLNNNNNNLLBBBBBBBBBB","BBBBBBBBBBLLNNNNNNLLLLNNNNNNLLBBBBBBBBBB","BBBBBBBBggggggggggggggggggggggggBBBBBBBB","BBBBBBBBggggggggggggggggggggggggBBBBBBBB","EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE","EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE"],"palette":{"B":["#1D2350","夜空藍"],"E":["#2F4C8F","深藍1"],"L":["#E8344E","紅"],"N":["#8E91A3","柏油灰"],"c":["#FFD93B","黃"],"g":["#FFFFFF","白"]},"trayCap":6,"iceTaps":4,"spec":{"rows":10,"cols":8,"cap":6,"ice":4,"hidden":4,"ropes":2,"boxes":3,"guide":0.3},"seeds":[7919,15838,23757,31676,39595,47514,55433,63352,71271,79190]},{"id":"nono_whale","title":"藍鯨","pic":["ggggggggggggffggffgggggggggggggggggggggg","ggggggggggggffggffgggggggggggggggggggggg","ggggggggggggggffgggggggggggggggggggggggg","ggggggggggggggffgggggggggggggggggggggggg","ggggggggggggffffffgggggggggggggggggggggg","ggggggggggggffffffgggggggggggggggggggggg","ggggggggggffggffggffgggggggggggggggggggg","ggggggggggffggffggffgggggggggggggggggggg","gggggggggggggggggggggggggggggggggggggggg","gggggggggggggggggggggggggggggggggggggggg","ggggggggEEEEEEEEEEEEEEEEEEEEgggggggggggg","ggggggggEEEEEEEEEEEEEEEEEEEEgggggggggggg","ggggEEEEEEEEEEEEEEEEEEEEEEEEEEEEgggggggg","ggggEEEEEEEEEEEEEEEEEEEEEEEEEEEEgggggggg","ggEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEgggg","ggEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEgggg","ggEEEEEEggEEEEEEEEEEEEEEEEEEEEEEEEEEEEgg","ggEEEEEEggEEEEEEEEEEEEEEEEEEEEEEEEEEEEgg","EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE","EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE","EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEffffEE","EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEffffEE","EEffffffffffffffffffffffffffffEEEEffffEE","EEffffffffffffffffffffffffffffEEEEffffEE","EEEEffffffffffffffffffffffffffffEEffEEEE","EEEEffffffffffffffffffffffffffffEEffEEEE","VVEEEEffffffffffffffffffffffffffEEEEEEEE","VVEEEEffffffffffffffffffffffffffEEEEEEEE","VVVVEEEEEEffffffffffffffffffffEEEEEEEEEE","VVVVEEEEEEffffffffffffffffffffEEEEEEEEEE","VVVVVVVVEEEEEEEEffffffffEEEEEEEEEEEEEEEE","VVVVVVVVEEEEEEEEffffffffEEEEEEEEEEEEEEEE","VVVVVVVVVVVVEEEEEEEEEEEEEEVVVVVVEEEEEEEE","VVVVVVVVVVVVEEEEEEEEEEEEEEVVVVVVEEEEEEEE","VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVEEEEEEEEEE","VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVEEEEEEEEEE","VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVEEEEEEVV","VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVEEEEEEVV","VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV","VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV"],"palette":{"E":["#2F4C8F","深藍1"],"V":["#6DB9F2","亮藍"],"f":["#B5ECF5","淺青"],"g":["#FFFFFF","白"]},"trayCap":6,"iceTaps":4,"spec":{"rows":10,"cols":8,"cap":6,"ice":5,"hidden":5,"ropes":3,"boxes":3,"guide":0.3},"seeds":[7919,15838,23757,31676,39595,47514,55433,63352,71271,79190]},{"id":"nono_cactus","title":"仙人掌盆栽","pic":["bbbbbbbbbbbbbbbbbbWWWWbbbbbbbbbbbbbbbbbb","bbbbbbbbbbbbbbbbbbWWWWbbbbbbbbbbbbbbbbbb","bbbbbbbbbbbbbbbbPPPPPPPPbbbbbbbbbbbbbbbb","bbbbbbbbbbbbbbbbPPPPPPPPbbbbbbbbbbbbbbbb","bbbbbbbbbbbbbbbbPPPPPPPPbbbbbbbbbbbbbbbb","bbbbbbbbbbbbbbbbPPPPPPPPbbbbbbbbbbbbbbbb","bbbbPPPPbbbbbbbbPPPPPPPPbbbbbbbbbbbbbbbb","bbbbPPPPbbbbbbbbPPPPPPPPbbbbbbbbbbbbbbbb","bbPPPPPPPPbbbbbbPPPPPPPPbbbbbbbbPPPPbbbb","bbPPPPPPPPbbbbbbPPPPPPPPbbbbbbbbPPPPbbbb","bbPPPPPPPPbbbbbbPPPPPPPPbbbbbbPPPPPPPPbb","bbPPPPPPPPbbbbbbPPPPPPPPbbbbbbPPPPPPPPbb","bbPPPPPPPPbbbbbbPPPPPPPPbbbbbbPPPPPPPPbb","bbPPPPPPPPbbbbbbPPPPPPPPbbbbbbPPPPPPPPbb","bbPPPPPPPPbbbbbbPPPPPPPPbbbbbbPPPPPPPPbb","bbPPPPPPPPbbbbbbPPPPPPPPbbbbbbPPPPPPPPbb","bbPPPPPPPPPPPPPPPPPPPPbbbbbbbbPPPPPPPPbb","bbPPPPPPPPPPPPPPPPPPPPbbbbbbbbPPPPPPPPbb","bbbbPPPPPPPPPPPPPPPPPPbbbbbbbbPPPPPPPPbb","bbbbPPPPPPPPPPPPPPPPPPbbbbbbbbPPPPPPPPbb","bbbbbbbbbbbbbbbbPPPPPPPPPPPPPPPPPPPPPPbb","bbbbbbbbbbbbbbbbPPPPPPPPPPPPPPPPPPPPPPbb","bbbbbbbbbbbbbbbbPPPPPPPPPPPPPPPPPPPPbbbb","bbbbbbbbbbbbbbbbPPPPPPPPPPPPPPPPPPPPbbbb","bbbbbbbbbbbbbbbbPPPPPPPPbbbbbbbbbbbbbbbb","bbbbbbbbbbbbbbbbPPPPPPPPbbbbbbbbbbbbbbbb","bbbbbbbbbbbbbbbbPPPPPPPPbbbbbbbbbbbbbbbb","bbbbbbbbbbbbbbbbPPPPPPPPbbbbbbbbbbbbbbbb","bbbbbbbbbbbbbbbbPPPPPPPPbbbbbbbbbbbbbbbb","bbbbbbbbbbbbbbbbPPPPPPPPbbbbbbbbbbbbbbbb","UUUUUUUUQQQQQQQQQQQQQQQQQQQQQQQQUUUUUUUU","UUUUUUUUQQQQQQQQQQQQQQQQQQQQQQQQUUUUUUUU","UUUUUUUUQQQQQQQQQQQQQQQQQQQQQQQQUUUUUUUU","UUUUUUUUQQQQQQQQQQQQQQQQQQQQQQQQUUUUUUUU","UUUUUUUUUUQQQQQQQQQQQQQQQQQQQQQQUUUUUUUU","UUUUUUUUUUQQQQQQQQQQQQQQQQQQQQQQUUUUUUUU","UUUUUUUUUUQQQQQQQQQQQQQQQQQQQQQQQQUUUUUU","UUUUUUUUUUQQQQQQQQQQQQQQQQQQQQQQQQUUUUUU","UUUUUUUUUUUUHHHHHHHHHHHHHHHHHHHHUUUUUUUU","UUUUUUUUUUUUHHHHHHHHHHHHHHHHHHHHUUUUUUUU"],"palette":{"H":["#8A5A2B","棕"],"P":["#22A857","綠"],"Q":["#FF7A1A","橘1"],"U":["#D6A85A","深沙"],"W":["#F29BB3","粉紅"],"b":["#F4D98E","沙"]},"trayCap":6,"iceTaps":4,"spec":{"rows":10,"cols":8,"cap":6,"ice":5,"hidden":5,"ropes":3,"boxes":4,"guide":0.3},"seeds":[7919,15838,31676,39595,47514,55433,63352,71271,79190,87109]}];
+const $ = (s, el = document) => el.querySelector(s);
+let g = null, li = 0, timer = null, speed = 1, fin = false, toastT = null;
+let flat = false;
+try { flat = localStorage.getItem('wool.flat') === '1'; } catch (e) {}
+document.documentElement.classList.toggle('flat', flat);
+function load() { try { return JSON.parse(localStorage.getItem('wool.done') || '[]'); } catch (e) { return []; } }
+function save(id) { try { const d = load(); if (!d.includes(id)) d.push(id); localStorage.setItem('wool.done', JSON.stringify(d)); } catch (e) {} }
+
+function lum(h) { const n = parseInt(h.slice(1), 16); const r = n >> 16, gg = (n >> 8) & 255, b = n & 255; return (0.299 * r + 0.587 * gg + 0.114 * b) / 255; }
+function colStyle(L, ch) {
+  const hex = L.palette[ch][0], dark = lum(hex) < 0.55;
+  return `--c:${hex};--tx:${dark ? '#fff' : '#222'};--tx2:${dark ? 'rgba(0,0,0,.55)' : 'rgba(255,255,255,.7)'}`;
+}
+function drawPic(cv, L, knit, cur, px) {
+  const H = L.pic.length, W = L.pic[0].length, dpr = window.devicePixelRatio || 1;
+  cv.width = W * px * dpr; cv.height = H * px * dpr;
+  cv.style.width = W * px + 'px'; cv.style.height = H * px + 'px';
+  const x = cv.getContext('2d'); x.scale(dpr, dpr);
+  const bg = getComputedStyle(document.body).getPropertyValue('--slot').trim() || '#ebe5d8';
+  x.fillStyle = bg; x.fillRect(0, 0, W * px, H * px);
+  for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
+    const col = L.palette[L.pic[r][c]][0];
+    x.globalAlpha = knit && knit[r][c] ? 1 : 0.2;
+    x.fillStyle = col; x.fillRect(c * px, r * px, px, px);
+  }
+  x.globalAlpha = 1;
+  if (knit) {
+    x.strokeStyle = 'rgba(0,0,0,.12)'; x.lineWidth = 1;
+    for (let r = 0; r <= H; r++) { x.beginPath(); x.moveTo(0, r * px); x.lineTo(W * px, r * px); x.stroke(); }
+    for (let c = 0; c <= W; c++) { x.beginPath(); x.moveTo(c * px, 0); x.lineTo(c * px, H * px); x.stroke(); }
+    if (cur >= 0) { x.strokeStyle = getComputedStyle(document.body).getPropertyValue('--accent').trim(); x.lineWidth = 2.5; x.strokeRect(1, cur * px + 1, W * px - 2, px - 2); }
+  }
+}
+
+function home() {
+  stopFx();
+  const th = document.getElementById('threads'); if (th) th.innerHTML = '';
+  clearInterval(timer); g = null;
+  const done = load();
+  $('#app').innerHTML = `<h1>毛線織圖</h1><p class="sub">點毛線丟進暫存區，毛線會自動把上方圖案織出來。</p>
+  <div class="homebar"><button class="btn" id="help">玩法說明</button></div><div class="levels" id="lvs"></div>`;
+  LEVELS.forEach((L, i) => {
+    const b = document.createElement('button'); b.className = 'lv';
+    b.innerHTML = `${done.includes(L.id) ? '<span class="star">⭐</span>' : ''}<canvas></canvas><b>第 ${i + 1} 關　${L.title}</b><small>${L.pic[0].length}×${L.pic.length} · 暫存 ${L.trayCap} 格</small>`;
+    b.onclick = () => start(i);
+    $('#lvs').appendChild(b);
+    const px = Math.max(2, Math.floor(160 / Math.max(L.pic.length, L.pic[0].length)));
+    const cv = $('canvas', b); const full = L.pic.map((r) => r.split('').map(() => done.includes(L.id)));
+    drawPic(cv, L, full, -1, px); cv.style.width = '100%'; cv.style.height = 'auto'; cv.style.aspectRatio = L.pic[0].length + '/' + L.pic.length; cv.style.objectFit = 'contain';
+  });
+  $('#help').onclick = help;
+}
+
+// 每一關事先驗證過 10 組盤面（只存種子）；開始或重來時隨機抽一組，盡量不跟上一次相同
+const lastSeed = {};
+function makeLevel(i, k) {
+  const meta = LEVELS[i], n = meta.seeds.length;
+  let idx = k;
+  if (idx == null) { idx = Math.floor(Math.random() * n); if (n > 1 && meta.seeds[idx] === lastSeed[i]) idx = (idx + 1 + Math.floor(Math.random() * (n - 1))) % n; }
+  lastSeed[i] = meta.seeds[idx];
+  const def = makeLevelDef(meta, meta.seeds[idx]);
+  def.layout = idx;
+  return def;
+}
+function start(i, k) {
+  li = i; const L = makeLevel(i, k); g = makeGame(L); fin = false; stopFx(); holdCells.clear(); resetFall();
+  const cols = g.cols;
+  $('#app').innerHTML = `<div class="top"><button class="btn" id="back">‹ 關卡</button><div class="t">第 ${i + 1} 關　${L.title}</div>
+    <button class="btn${flat ? ' on' : ''}" id="flt" title="平塗模式：毛線和圖案都用純色，方便比對顏色">平塗</button><button class="btn" id="spd">×1</button><button class="btn" id="rst">重來</button><button class="btn" id="hlp">？</button></div>
+    <div class="stage"><div class="left"><div><div class="sec"><b>圖案</b><span>每一欄只能織最下面那格</span></div><div class="pic"><canvas id="pic"></canvas><span class="prog" id="prog"></span></div></div>
+    <div><div class="sec"><b>暫存區</b><span id="trayn"></span></div><div class="tray" id="tray" style="--cap:${L.trayCap}"></div></div></div>
+    <div><div class="sec"><b>毛線盤</b><span>只能點立起來的毛線（顏色淡淡的還被擋住）</span></div><div class="bpanel"><div class="board" id="board" style="--cols:${cols}"></div></div><div class="legend" id="legend"></div></div></div>`;
+  { const has = { i: 0, q: 0, b: 0, rp: 0 }; g.grid.forEach((row) => row.forEach((x) => { if (x) { if (x.k !== 's') has[x.k] = 1; if (x.rp) has.rp = 1; } }));
+    $('#legend').innerHTML = (has.i ? `<span>❄ 冰塊：露出後再點 ${L.iceTaps || 4} 次別的才融化</span>` : '') + (has.q ? '<span>？ 露出來才看得到顏色</span>' : '') + (has.rp ? '<span>🪢 繩子：兩捆一起拿</span>' : '') + (has.b ? '<span>📦 重疊箱：點掉箭頭指的那顆，箱子就推出下一捆</span>' : ''); }
+  $('#back').onclick = home; $('#rst').onclick = () => start(li); $('#hlp').onclick = help;
+  $('#spd').onclick = () => { speed = speed === 1 ? 2 : speed === 2 ? 4 : speed === 4 ? 8 : 1; $('#spd').textContent = '×' + speed; setTimer(); };
+  $('#spd').textContent = '×' + speed;
+  $('#flt').onclick = () => { flat = !flat; try { localStorage.setItem('wool.flat', flat ? '1' : '0'); } catch (e) {} document.documentElement.classList.toggle('flat', flat); $('#flt').classList.toggle('on', flat); renderPic(); };
+  $('#board').onclick = (e) => { const c = e.target.closest('.cell'); if (c && c.dataset.r !== undefined) onTap(+c.dataset.r, +c.dataset.c, c); };
+  render(); setTimer();
+}
+function setTimer() { clearInterval(timer); timer = setInterval(tick, 140 / speed); window.__t = timer; }
+function tick() { if (!g || g.status !== 'playing') return; step(g); renderLite(); check(); }
+
+function onTap(r, c, el) {
+  if (!g || g.status !== 'playing') return;
+  const iceBefore = [], boxBefore = [];
+  g.grid.forEach((row, rr) => row.forEach((x, cc) => {
+    if (x && x.k === 'i' && x.m > 0) iceBefore.push({ r: rr, c: cc, m: x.m });
+    if (x && x.k === 'b') { const e = document.querySelector(`#board .cell[data-r="${rr}"][data-c="${cc}"] .box`); boxBefore.push({ r: rr, c: cc, len: x.st.length, d: x.d, rect: e ? e.getBoundingClientRect() : null }); }
+  }));
+  const res = tap(g, r, c);
+  if (!res.ok) {
+    const msg = { blocked: '被擋住了：旁邊要先有空位', box: '箱子不能直接點：點箭頭指的那顆毛線，箱子才會推出下一捆', frozen: '冰塊還沒融化，先點其他毛線', full: '暫存區放不下', empty: '', ended: '' }[res.why];
+    if (msg) toast(msg);
+    if (el) { el.classList.add('shake'); setTimeout(() => el.classList.remove('shake'), 320); }
+    return;
+  }
+  const srcs = res.cells.map(([rr, cc]) => {
+    const e = document.querySelector(`#board .cell[data-r="${rr}"][data-c="${cc}"] .sp`);
+    return e ? { rect: e.getBoundingClientRect(), html: e.innerHTML, style: e.getAttribute('style') } : null;
+  });
+  res.ids.forEach((id) => flying.add(id));
+  const DV = { u: [-1, 0], d: [1, 0], l: [0, -1], r: [0, 1] };
+  for (const b of boxBefore) {
+    const bx = g.grid[b.r][b.c];
+    if (bx && bx.st.length >= b.len) continue;
+    holdCells.add((b.r + DV[b.d][0]) + ',' + (b.c + DV[b.d][1]));
+  }
+  render(res.ids); check();
+  res.ids.forEach((id, k) => flyIn(id, srcs[k] || srcs[0]));
+  for (const b of boxBefore) {
+    const bx = g.grid[b.r][b.c];
+    if (bx && bx.st.length >= b.len) continue;
+    const key = (b.r + DV[b.d][0]) + ',' + (b.c + DV[b.d][1]);
+    const tgt = document.querySelector(`#board .cell[data-r="${key.split(',')[0]}"][data-c="${key.split(',')[1]}"] .sp`);
+    slideIn(tgt, b.rect, key);
+  }
+  for (const ic of iceBefore) {
+    const x = g.grid[ic.r][ic.c];
+    if (!x || x.k !== 'i' || x.m >= ic.m) continue;
+    const cell = document.querySelector(`#board .cell[data-r="${ic.r}"][data-c="${ic.c}"]`);
+    if (!cell) continue;
+    if (x.m === 0) shatter(cell.getBoundingClientRect());
+    else { const mm = cell.querySelector('.mm'); if (mm && mm.animate) mm.animate([{ transform: 'scale(1.7)' }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' }); }
+  }
+}
+const holdCells = new Set();
+function slideIn(tgt, fromRect, key) {
+  const fin2 = () => { holdCells.delete(key); const [r, c] = key.split(','); const e = document.querySelector(`#board .cell[data-r="${r}"][data-c="${c}"] .sp`); if (e) e.classList.remove('incoming'); };
+  if (!tgt || !fromRect || !tgt.animate) { fin2(); return; }
+  const to = tgt.getBoundingClientRect();
+  const f = document.createElement('div');
+  f.className = 'sp fly'; f.setAttribute('style', (tgt.getAttribute('style') || '') + ';position:fixed;left:' + to.left + 'px;top:' + to.top + 'px;width:' + to.width + 'px;height:' + to.height + 'px;margin:0;z-index:40;pointer-events:none');
+  f.innerHTML = tgt.innerHTML; document.body.appendChild(f);
+  const dx = fromRect.left + fromRect.width / 2 - (to.left + to.width / 2), dy = fromRect.top + fromRect.height / 2 - (to.top + to.height / 2);
+  const a = f.animate([{ transform: `translate(${dx}px,${dy}px) scale(.5)`, opacity: 0.4 }, { transform: 'translate(0,0) scale(1)', opacity: 1 }], { duration: 300, easing: 'cubic-bezier(.2,.9,.3,1.2)' });
+  a.onfinish = a.oncancel = () => { f.remove(); fin2(); };
+}
+function shatter(rect) {
+  const box = document.createElement('div');
+  box.style.cssText = `position:fixed;left:${rect.left}px;top:${rect.top}px;width:${rect.width}px;height:${rect.height}px;z-index:41;pointer-events:none`;
+  const n = 8;
+  for (let i = 0; i < n; i++) {
+    const s = document.createElement('div');
+    const ang = (i / n) * Math.PI * 2 + 0.3, dist = rect.width * (0.7 + Math.random() * 0.6);
+    s.style.cssText = `position:absolute;left:${rect.width / 2 - 4}px;top:${rect.height / 2 - 4}px;width:9px;height:9px;background:linear-gradient(135deg,#fff,#7fd0ff);clip-path:polygon(50% 0,100% 100%,0 80%);border:0`;
+    box.appendChild(s);
+    if (s.animate) s.animate([{ transform: 'translate(0,0) rotate(0deg) scale(1)', opacity: 1 }, { transform: `translate(${Math.cos(ang) * dist}px,${Math.sin(ang) * dist}px) rotate(${180 + i * 40}deg) scale(.4)`, opacity: 0 }], { duration: 520, easing: 'ease-out', fill: 'forwards' });
+  }
+  const fl = document.createElement('div');
+  fl.style.cssText = 'position:absolute;inset:0;border-radius:8px;background:rgba(255,255,255,.9)';
+  box.appendChild(fl); if (fl.animate) fl.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: 'forwards' });
+  document.body.appendChild(box); setTimeout(() => box.remove(), 640);
+}
+const flying = new Set();
+function flyIn(id, src) {
+  const slotSp = document.querySelector(`#tray .sp[data-id="${id}"]`);
+  const done = () => { flying.delete(id); const e = document.querySelector(`#tray .sp[data-id="${id}"]`); if (e) e.classList.remove('incoming'); drawThreads(); };
+  if (!src || !slotSp || !slotSp.animate) { done(); return; }
+  const to = slotSp.getBoundingClientRect(), from = src.rect;
+  const f = document.createElement('div');
+  f.className = 'sp fly'; f.setAttribute('style', src.style + ';position:fixed;left:' + from.left + 'px;top:' + from.top + 'px;width:' + from.width + 'px;height:' + from.height + 'px;margin:0;z-index:40;pointer-events:none');
+  f.innerHTML = src.html; document.body.appendChild(f);
+  const dx = to.left + to.width / 2 - (from.left + from.width / 2), dy = to.top + to.height / 2 - (from.top + from.height / 2);
+  const sc = to.width / from.width, lift = Math.min(60, Math.abs(dy) * 0.25 + 20);
+  const a = f.animate([
+    { transform: 'translate(0,0) scale(1) rotate(0deg)' },
+    { transform: `translate(${dx * 0.5}px,${dy * 0.5 - lift}px) scale(${(1 + sc) / 2 + 0.15}) rotate(180deg)`, offset: 0.5 },
+    { transform: `translate(${dx}px,${dy}px) scale(${sc}) rotate(360deg)` },
+  ], { duration: 340, easing: 'ease-in-out' });
+  a.onfinish = a.oncancel = () => { f.remove(); done(); };
+}
+function drawThreads() {
+  const svg = document.getElementById('threads'); if (!svg) return;
+  if (!g || g.status !== 'playing') { svg.innerHTML = ''; return; }
+  const cv = document.getElementById('pic'); if (!cv) return;
+  const cr = cv.getBoundingClientRect(), px = cr.width / g.W, used = new Set();
+  const slots = document.querySelectorAll('#tray .slot');
+  let h = '';
+  g.tray.forEach((s, i) => {
+    if (s.rem <= 0 || s.wait || flying.has(s.id)) return;
+    const col = pickCol(g, s.c, used);
+    if (col < 0) return;
+    used.add(col);
+    const sp = slots[i] && slots[i].querySelector('.sp'); if (!sp) return;
+    const sr = sp.getBoundingClientRect();
+    const sx = sr.left + sr.width / 2, sy = sr.top + 2, ex = cr.left + (col + 0.5) * px, ey = cr.bottom - 1;
+    const d = `M${sx.toFixed(1)} ${sy.toFixed(1)}L${ex.toFixed(1)} ${ey.toFixed(1)}`;
+    const hex = g.def.palette[s.c][0];
+    h += `<path d="${d}" stroke="rgba(40,30,60,.35)" stroke-width="5" fill="none" stroke-linecap="round"/><path d="${d}" stroke="${hex}" stroke-width="3" fill="none" stroke-linecap="round"/><path class="fl" d="${d}" stroke="rgba(255,255,255,.7)" stroke-width="1.4" fill="none" stroke-dasharray="3 7"/>`;
+  });
+  svg.innerHTML = h;
+}
+function toast(t) {
+  let e = $('.toast'); if (!e) { e = document.createElement('div'); e.className = 'toast'; document.body.appendChild(e); }
+  e.textContent = t; clearTimeout(toastT); toastT = setTimeout(() => e.remove(), 1600);
+}
+
+function yarn(n, mode) {
+  const num = (n == null) ? '' : `<text class="num" x="50" y="${mode === 'bob' ? 62 : 58}">${n}</text>`;
+  if (mode === 'bob') {
+    return `<svg viewBox="0 0 100 100" aria-hidden="true">
+    <rect class="bd" x="8" y="5" width="84" height="17" rx="8"/><rect x="8" y="5" width="84" height="17" rx="8" fill="rgba(0,0,0,.12)"/>
+    <rect class="bd" x="8" y="78" width="84" height="17" rx="8"/><rect x="8" y="78" width="84" height="17" rx="8" fill="rgba(0,0,0,.12)"/>
+    <rect class="bd" x="16" y="18" width="68" height="64"/>
+    <path d="M16 30H84M16 42H84M16 54H84M16 66H84" stroke="rgba(0,0,0,.07)" stroke-width="3"/>
+    <rect x="22" y="20" width="9" height="60" fill="rgba(255,255,255,.22)"/>${num}</svg>`;
+  }
+  return `<svg viewBox="0 0 100 100" aria-hidden="true">
+    <rect class="bd" x="8" y="40" width="84" height="40" rx="20"/><rect x="8" y="40" width="84" height="40" rx="20" fill="rgba(0,0,0,.18)"/>
+    <ellipse class="bd" cx="50" cy="42" rx="42" ry="32"/>
+    <ellipse cx="50" cy="42" rx="34" ry="25" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="3"/>
+    <ellipse cx="34" cy="28" rx="12" ry="6" fill="rgba(255,255,255,.35)"/>${num}</svg>`;
+}
+function spool(L, ch, n, extra = '', mode = 'bob') { return `<div class="sp ${extra}" style="${colStyle(L, ch)}">${yarn(null, mode)}</div>`; }
+function renderBoard() {
+  const L = g.def, b = $('#board'); let h = '';
+  for (let r = 0; r < g.rows; r++) for (let c = 0; c < g.cols; c++) {
+    const cl = g.grid[r][c];
+    if (!cl) { h += '<div class="cell empty"></div>'; continue; }
+    const it = itemAt(g, r, c), exp = exposedAt(g, r, c);
+    let cls = 'cell ' + (cl.k === 'b' ? 'bx' : it ? 'open' : 'lock'), inner = '';
+    const p = partnerOf(g, r, c);
+    if (p) { cls += ' rp rp-' + (p[0] < r ? 'u' : p[0] > r ? 'd' : p[1] < c ? 'l' : 'r'); }
+    const md = it ? 'bob' : 'puck';
+    if (cl.k === 's') inner = spool(L, cl.c, cl.n, '', md);
+    else if (cl.k === 'q') inner = exp ? spool(L, cl.c, cl.n, '', md) : `<div class="sp hid">${yarn('?', md)}</div>`;
+    else if (cl.k === 'i') inner = spool(L, cl.c, cl.n, '', md) + (cl.m <= 0 ? '' : `<div class="ice ${exp ? '' : 'cold'}"><span class="fl">❄</span><span class="mm">${exp ? cl.m : '❄'}</span></div>`);
+    else if (cl.k === 'b') {
+      const t = cl.st[0], ar = { u: '▲', d: '▼', l: '◀', r: '▶' }[cl.d];
+      inner = `<div class="box"><span class="arr ${cl.d}">${ar}</span>${spool(L, t.c, t.n, '', 'puck')}<span class="cnt">${cl.st.length}</span></div>`;
+    }
+    h += `<button class="${cls}" data-r="${r}" data-c="${c}" aria-label="毛線">${inner}</button>`;
+  }
+  b.innerHTML = h;
+  holdCells.forEach((k) => { const [r, c] = k.split(','); const e = b.querySelector(`.cell[data-r="${r}"][data-c="${c}"] .sp`); if (e) e.classList.add('incoming'); });
+}
+function renderTray(newIds) {
+  const L = g.def; let h = '';
+  for (let i = 0; i < g.cap; i++) {
+    const s = g.tray[i];
+    if (!s) { h += '<div class="slot"></div>'; continue; }
+    const p = Math.round((s.n - s.rem) / s.n * 100);
+    h += `<div class="slot" style="--p:${p}"><div class="sp ${s.wait ? 'wait' : ''} ${flying.has(s.id) ? 'incoming' : ''}" data-id="${s.id}" style="${colStyle(L, s.c)}">${yarn(null, 'bob')}</div><div class="bar"><i></i></div></div>`;
+  }
+  $('#tray').innerHTML = h;
+  const tn = $('#trayn'); if (tn) tn.textContent = g.tray.length + ' / ' + g.cap;
+}
+function drawFall(cv, L, stack, px, fallOff) {
+  const H = L.pic.length, W = L.pic[0].length, dpr = window.devicePixelRatio || 1;
+  cv.width = W * px * dpr; cv.height = H * px * dpr;
+  cv.style.width = W * px + 'px'; cv.style.height = H * px + 'px';
+  const x = cv.getContext('2d'); x.scale(dpr, dpr);
+  const cs = getComputedStyle(document.body);
+  x.fillStyle = cs.getPropertyValue('--slot').trim() || '#ebe5d8'; x.fillRect(0, 0, W * px, H * px);
+  const acc = cs.getPropertyValue('--accent').trim();
+  for (let c = 0; c < W; c++) {
+    const st = stack[c];
+    for (let i = 0; i < st.length; i++) {
+      if (st[i].k) continue;
+      const r = H - st.length + i - (fallOff ? fallOff[c] : 0);
+      x.fillStyle = L.palette[st[i].ch][0]; x.fillRect(c * px, r * px, px, px);
+      if (px >= 9 && !flat) {
+        const cx = c * px + px / 2, cy = r * px + px / 2;
+        for (const s of [-1, 1]) {
+          x.save(); x.translate(cx + s * px * .2, cy); x.rotate(s * -.55);
+          x.fillStyle = 'rgba(255,255,255,.3)'; x.beginPath(); x.ellipse(-s * px * .04, -px * .06, px * .13, px * .32, 0, 0, 7); x.fill();
+          x.fillStyle = 'rgba(0,0,0,.2)'; x.beginPath(); x.ellipse(s * px * .1, px * .04, px * .09, px * .3, 0, 0, 7); x.fill();
+          x.restore();
+        }
+      }
+      if (!flat) { x.strokeStyle = 'rgba(0,0,0,.1)'; x.lineWidth = 1; x.strokeRect(c * px + .5, r * px + .5, px - 1, px - 1); }
+    }
+  }
+}
+function renderPic() {
+  const L = g.def, box = $('.pic');
+  const big = g.H > 40, maxW = Math.min(box.clientWidth - 40, big ? 640 : 420), maxH = big ? 520 : 300;
+  const px = Math.max(3, Math.floor(Math.min(maxW / g.W, maxH / g.H)));
+  for (let c = 0; c < g.W; c++) { const len = g.stack[c].length; if (len < prevLen[c]) fall[c] += prevLen[c] - len; prevLen[c] = len; }
+  drawFall(document.getElementById('pic'), L, g.stack, px, fall);
+  $('#prog').textContent = `${g.knitCount}/${g.total}`;
+  if (!fallRaf && fall.some((v) => v > 0.01)) fallRaf = requestAnimationFrame(fallStep);
+}
+let fall = [], prevLen = [], fallRaf = 0;
+function resetFall() { fall = Array(g.W).fill(0); prevLen = g.stack.map((s) => s.length); cancelAnimationFrame(fallRaf); fallRaf = 0; }
+function fallStep() {
+  fallRaf = 0;
+  if (!g) return;
+  for (let c = 0; c < fall.length; c++) { fall[c] *= 0.76; if (fall[c] < 0.02) fall[c] = 0; }
+  renderPic();
+}
+function render(newIds) { renderBoard(); renderTray(newIds); renderPic(); drawThreads(); }
+function renderLite() { renderTray(); renderPic(); renderBoardLite(); drawThreads(); }
+let lastSig = '';
+function renderBoardLite() { const sig = g.tray.length + ':' + g.done; if (sig !== lastSig) { lastSig = sig; renderBoard(); } }
+
+function check() {
+  if (fin || g.status === 'playing') return;
+  fin = true; clearInterval(timer);
+  if (g.status === 'won') { save(g.def.id); celebrate(); }
+  setTimeout(() => {
+    const L = g.def, won = g.status === 'won', last = li >= LEVELS.length - 1;
+    const o = document.createElement('div'); o.className = 'ov';
+    o.innerHTML = `<div class="dlg"><h2>${won ? '🎉 織好了！' : '卡住了'}</h2><p>${won ? `「${L.title}」完成，共點了 ${g.taps} 次。` : '暫存區的毛線都織不了，也沒有能再放進去的毛線。換個順序再試一次吧。'}</p>
+    <div class="row">${won && !last ? '<button class="btn primary" id="nx">下一關</button>' : ''}<button class="btn ${won ? '' : 'primary'}" id="rt">${won ? '再玩一次' : '重來'}</button><button class="btn" id="hm">回關卡</button></div></div>`;
+    document.body.appendChild(o);
+    const close = () => o.remove();
+    if ($('#nx', o)) $('#nx', o).onclick = () => { close(); start(li + 1); };
+    $('#rt', o).onclick = () => { close(); start(li); };
+    $('#hm', o).onclick = () => { close(); home(); };
+  }, won(g) ? 2400 : 500);
+}
+function won(x) { return x.status === 'won'; }
+let fxRaf = 0, fxTimer = 0;
+function stopFx() {
+  cancelAnimationFrame(fxRaf); fxRaf = 0; clearInterval(fxTimer);
+  const cv = document.getElementById('fx'); if (cv) cv.remove();
+}
+// 過關特效：像接龍通關那樣，毛線一顆顆彈跳、留下軌跡，再加幾朵煙火
+function celebrate() {
+  stopFx();
+  const cv = document.createElement('canvas'); cv.id = 'fx';
+  const dpr = window.devicePixelRatio || 1, W = window.innerWidth, H = window.innerHeight;
+  cv.width = W * dpr; cv.height = H * dpr;
+  cv.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;z-index:25;transition:opacity .9s';
+  document.body.appendChild(cv);
+  const x = cv.getContext('2d'); x.scale(dpr, dpr);
+  const cols = Object.values(g.def.palette).map((p) => p[0]);
+  const items = [], sparks = [];
+  const t0 = performance.now();
+  const spawn = () => {
+    const side = Math.random() < 0.5;
+    items.push({ x: side ? Math.random() * W * 0.3 : W - Math.random() * W * 0.3, y: -20, vx: (side ? 1 : -1) * (2 + Math.random() * 4), vy: 0, col: cols[Math.floor(Math.random() * cols.length)], s: 18 + Math.random() * 10, rot: Math.random() * 6 });
+  };
+  const burst = () => {
+    const bx = W * (0.15 + Math.random() * 0.7), by = H * (0.12 + Math.random() * 0.35), col = cols[Math.floor(Math.random() * cols.length)];
+    for (let i = 0; i < 36; i++) { const a = (i / 36) * Math.PI * 2, v = 2 + Math.random() * 3.5; sparks.push({ x: bx, y: by, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, col }); }
+  };
+  const drawSpool = (it) => {
+    x.save(); x.translate(it.x, it.y); x.rotate(it.rot);
+    const s = it.s;
+    x.fillStyle = it.col; x.strokeStyle = 'rgba(40,30,90,.45)'; x.lineWidth = 1.5;
+    x.beginPath(); x.roundRect(-s * .5, -s * .5, s, s, s * .16); x.fill(); x.stroke();
+    x.fillStyle = 'rgba(0,0,0,.18)'; x.fillRect(-s * .5, -s * .5, s, s * .2); x.fillRect(-s * .5, s * .3, s, s * .2);
+    x.fillStyle = 'rgba(255,255,255,.35)'; x.fillRect(-s * .35, -s * .25, s * .16, s * .5);
+    x.restore();
+  };
+  fxTimer = setInterval(spawn, 130);
+  const burstTimer = setInterval(burst, 420); burst();
+  const step = (now) => {
+    const el = now - t0;
+    for (const it of items) {
+      it.vy += 0.35; it.x += it.vx; it.y += it.vy; it.rot += it.vx * 0.04;
+      if (it.y > H - it.s * .5) { it.y = H - it.s * .5; it.vy *= -0.78; if (Math.abs(it.vy) < 1.2) it.vy = -2; }
+      drawSpool(it);
+    }
+    for (const sp of sparks) {
+      sp.vy += 0.06; sp.x += sp.vx; sp.y += sp.vy; sp.life -= 0.012;
+      if (sp.life > 0) { x.globalAlpha = Math.max(0, sp.life); x.fillStyle = sp.col; x.beginPath(); x.arc(sp.x, sp.y, 2.4, 0, 7); x.fill(); x.globalAlpha = 1; }
+    }
+    if (el > 3200) clearInterval(fxTimer);
+    if (el > 3600) clearInterval(burstTimer);
+    if (el > 5200) { cv.style.opacity = '0'; setTimeout(() => { if (cv.parentNode) cv.remove(); }, 1000); fxRaf = 0; return; }
+    fxRaf = requestAnimationFrame(step);
+  };
+  fxRaf = requestAnimationFrame(step);
+}
+
+function help() {
+  const o = document.createElement('div'); o.className = 'ov';
+  o.innerHTML = `<div class="dlg"><h2>玩法</h2><ul>
+  <li>點下方的毛線，會丟進中間的<b>暫存區</b>，自動開始織上方的圖案。</li>
+  <li>只有<b>旁邊有空位</b>的毛線能點（最上面一排一開始就能點）。</li>
+  <li>每個毛線只織自己的顏色。圖案<b>每一欄各自往下掉</b>，只能織每一欄最下面那格（有紅框的），織掉後上面的格子立刻掉下來，但掉下來的要排在原本那一列織完之後才輪到（一列內先 1、3、5…再 2、4、6…）；沒有任何一欄底下是這個顏色就先「等」。</li>
+  <li>暫存區的毛線底下有進度條，織完就會離開暫存區。</li>
+  <li>❄ 冰塊：露出來後，再點別的毛線幾次才會融化。</li>
+  <li>？ 問號：露出來才看得到顏色。</li>
+  <li>繩子：兩捆一起丟進暫存區，要有 2 個空位。</li>
+  <li>重疊箱：箱子不能直接點。點掉箭頭指的那一顆毛線，箱子就會把下一捆推到那個位置，推完箱子才消失。</li>
+  <li>失敗：暫存區織不動、又放不進新的毛線。</li></ul>
+  <div class="row"><button class="btn primary" id="ok">知道了</button></div></div>`;
+  document.body.appendChild(o); $('#ok', o).onclick = () => o.remove();
+}
+
+window.addEventListener('resize', () => { if (g) { renderPic(); drawThreads(); } });
+window.addEventListener('scroll', () => { if (g) drawThreads(); }, { passive: true });
+window.__wool = { get g() { return g; }, onTap, start, home, tick, LEVELS };
+home();
+</script>
+
+<!-- 回選單（只在 GitHub 版） -->
+<style>
+#ghm-b{position:fixed;left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));z-index:2147483000;font:700 34px/1 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;padding:24px 40px;border-radius:999px;background:#3d5a80;color:#fff;text-decoration:none;border:3px solid #fff;box-shadow:0 4px 16px rgba(0,0,0,.35);-webkit-tap-highlight-color:transparent}
+#ghm-b:hover,#ghm-b:focus-visible{background:#2c4566}
+</style>
+<a id="ghm-b" href="../">← 選單</a>
+<script>
+(function () {
+  var b = document.getElementById('ghm-b');
+  ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'wheel'].forEach(function (t) { b.addEventListener(t, function (e) { e.stopPropagation(); }); });
+  function onHome() { try { return !!document.getElementById('lvs'); } catch (e) { return true; } }
+  function sync() { var v = onHome(); b.style.display = v ? '' : 'none'; document.documentElement.style.paddingTop = v ? (b.offsetHeight + 24) + 'px' : ''; }
+  sync(); setInterval(sync, 400);
+})();
+</script>
+</body></html>
