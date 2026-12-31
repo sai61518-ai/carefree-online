@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex"><title>方塊對戰：電腦陪練（測試）</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#24406f;color:#fff;font:15px/1.4 system-ui,sans-serif}
+body{display:flex;flex-direction:column;padding-top:env(safe-area-inset-top);box-sizing:border-box}
+#bar{display:flex;align-items:center;gap:10px;padding:6px 12px}#say{flex:1}
+#bar button{min-height:44px;border:0;border-radius:8px;padding:0 14px;font:inherit;font-weight:700;background:#fbe39a;color:#43200a}
+#me{flex:1;min-height:0;width:100%;border:0;background:#fff}
+/* 陪練的那台「手機」：真的走一次連線，只是縮到看不見 */
+#bot{position:fixed;left:0;bottom:0;width:390px;height:700px;border:0;opacity:.01;pointer-events:none;transform:scale(.02);transform-origin:0 100%}</style></head>
+<body><div id="bar"><span id="say" role="status">陪練正在開房間…</span><button type="button" id="re">換新房間</button></div>
+<iframe id="me" title="方塊對戰"></iframe><iframe id="bot" title="陪練" aria-hidden="true" tabindex="-1"></iframe>
+<script>
+const say=document.getElementById('say'),me=document.getElementById('me'),bot=document.getElementById('bot');
+document.getElementById('re').onclick=()=>location.reload();
+// 陪練用自己的暫存，不碰玩家的房號、暱稱和紀錄
+const PRE=`<base href="${location.origin}/"><script>{const m=new Map();Object.defineProperty(window,'localStorage',{value:{getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k)}});
+window.requestAnimationFrame=f=>setTimeout(()=>f(performance.now()),30)}<\/script>`;
+function pilot(){
+ cfg.sound=false;pick('net');
+ const box=$('netbox');box.querySelector('.nname').value='電腦陪練';box.querySelector('.nnew').click();
+ let plan=null,seen='',wait=0,told='';
+ const score=(b,n)=>{const h=[];let holes=0;for(let x=0;x<W;x++){let y=0;while(y<H&&!b[y][x])y++;h.push(H-y);for(;y<H;y++)if(!b[y][x])holes++}
+  let bump=0;for(let x=1;x<W;x++)bump+=Math.abs(h[x]-h[x-1]);const top=Math.max(...h);
+  // 盤面還低的時候少消單行，湊多行才會送灰色方塊給對手
+  return -holes*8-bump*1.1-h.reduce((a,c)=>a+c,0)*.4-Math.max(0,top-11)*6+(n===1?(top>9?4:-5):n*9)};
+ const think=()=>{const all=[];for(let r=0;r<4;r++)for(let x=-2;x<W;x++){const p={k:g.p.k,r,x,y:g.p.y};if(!fits(p))continue;while(fits({...p,y:p.y+1}))p.y++;
+   const b=g.b.map(q=>[...q]);for(const[a,c]of cells(p))if(c>=0)b[c][a]=1;const left=b.filter(q=>q.some(c=>!c)),n=H-left.length;while(left.length<H)left.unshift(Array(W).fill(0));all.push([score(left,n),r,x])}
+  // 一分半後開始越來越常失誤，讓一局兩三分鐘左右分出勝負
+  if(Math.random()<Math.max(0,(g.time-90000)/120000))return all[Math.floor(Math.random()*all.length)];
+  return all.sort((a,b)=>b[0]-a[0])[0]};
+ setInterval(()=>{
+  const r=NU.r,s=!r?'':!NU.full()?'wait':r.state.over?'over':'play';
+  const tag=s+(r?.code||'');if(tag!==told){told=tag;parent.postMessage({s,code:r?.code},'*')}
+  if(s==='over'){if(!NU.voted()&&++wait>14){wait=0;NU.again()}return}
+  if(!live()){plan=null;seen='';return}
+  if(seen!==g.i+':'+g.hold){seen=g.i+':'+g.hold;plan=think();wait=2}
+  if(wait-->0||!plan)return;wait=0;
+  if(g.p.r!==plan[1])turn();else if(g.p.x!==plan[2]){const x=g.p.x;shift(Math.sign(plan[2]-x));if(g.p&&g.p.x===x)hard()}else hard()},170)}
+addEventListener('message',e=>{if(e.source!==bot.contentWindow)return;const{s,code}=e.data;
+ if(s==='wait'&&!me.src)me.src='/g-fangkuai.html#room='+code;
+ say.textContent={wait:'陪練在等你，按「加入」就開始',play:'跟電腦陪練對戰中',over:'按「再來一局」，陪練會跟著按'}[s]||say.textContent});
+fetch('/g-fangkuai.html').then(r=>r.text()).then(t=>{bot.srcdoc=t.replace(/<head>/i,m=>m+PRE).replace(/<script src="net-config\.js[^>]*><\/script>/,`<script>window.NET_URL=window.NET_INVITE="${location.origin}"<\/script>`).replace('</body>',`<script>(${pilot})()<\/script></body>`)})
+ .catch(()=>{say.textContent='連不上，請按「換新房間」再試'});
+setTimeout(()=>{if(!me.src)say.textContent='開房間比較久，還沒好的話請按「換新房間」'},15000);
+</script></body></html>

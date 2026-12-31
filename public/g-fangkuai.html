@@ -170,7 +170,7 @@ function paint(){
   for(const[a,b]of cells(g.p))if(b>=HID)tile(x,a*cell,(b-HID)*cell,cell,g.p.k)}
  if(g.flash>0){x.fillStyle='#fff';x.globalAlpha=g.flash/600;x.fillRect(0,0,W*cell,20*cell);x.globalAlpha=1}
  const n=Math.min(20,pending());if(mode==='net'&&n){x.fillStyle='#ff4d2e';x.fillRect(0,(20-n)*cell,5,n*cell)}
- const sw=side(),row=mode==='net'?34:44;
+ const sw=side(),row=mode==='net'?(cell<19?22:cell<23?26:32):44;
  one($('nx'),[0,1,2].map(i=>g.at(g.i+i)),sw,row);one($('hc'),[g.hold],sw,row);
  if(mode==='net'){const o=size($('oc'),W*small,20*small);well(o,small);
   if(foe){for(let i=0;i<200;i++)if(foe.b[i]!=='0')tile(o,i%W*small,Math.floor(i/W)*small,small,+foe.b[i]);
@@ -183,7 +183,7 @@ function fit(){
  // 遊戲中讓盤面、按鈕剛好放進一個畫面
  const h=innerHeight-(play?10:120)-44-72-16;
  cell=Math.max(12,Math.min(30,Math.floor(h/20),Math.floor((w-10-(mode==='net'?80:92))/W)));
- small=Math.max(7,Math.min(11,Math.floor((w-10-W*cell)/W),Math.floor((20*cell-240)/20)));paint()}
+ small=Math.max(7,Math.min(11,Math.floor((w-10-W*cell)/W),Math.floor((20*cell-(cell<23?236:262))/20)));paint()}
 function status(){
  let t='';
  if(mode==='solo')t=!g.on?'自己練習':paused?'暫停中':'';
