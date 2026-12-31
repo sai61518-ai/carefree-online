@@ -224,10 +224,10 @@ function draw(){
   $('seats').innerHTML=seats().map(s=>{const r=g.rank.indexOf(s);return`<div class="${!g.over&&s===g.turn?'on':''}">${ball(s)}<b>${kind(s)==='ai'?(S.n>4?COL[s]:COL[s]+'・電腦'):name(s)}</b><small>${r>=0?`第 ${r+1} 名`:g.out?.includes(s)?'已退出':`到家 ${E.inGoal(g.o,s)}`}</small></div>`}).join('');
   const fin=last?.fin&&!g.over?`${name(last.s)}第 ${g.rank.length} 名！`:'';
   const wait=net()&&(NU.status()||(NU.sent?'送出中…':''));
-  $('msg').textContent=wait?wait:g.over?title():fin+(busy==='hint'?'想一下…':tip?'建議這樣走':kind(g.turn)==='ai'?`${COL[g.turn]}色電腦思考中…`:kind(g.turn)==='net'?`輪到 ${NU.nameOf(seatOf(g.turn))}（${COL[g.turn]}色）${NU.off(seatOf(g.turn))?'，離線了，等他回來':''}`:sel>=0?(dests.length?'點亮起來的位置':'這顆現在動不了，換一顆'):!(net()?g.k:g.log.length)&&g.turn===0?'點一顆紅珠，走到正對面的角':humans().length===1?'輪到你了':`輪到${COL[g.turn]}色`);
+  $('msg').textContent=wait?wait:g.over?title():fin+(busy==='hint'?'想一下…':tip?'建議這樣走':kind(g.turn)==='ai'?`${COL[g.turn]}色電腦思考中…`:kind(g.turn)==='net'?`${NU.r?.seats[seatOf(g.turn)]?.bot?'':'輪到 '}${NU.nameOf(seatOf(g.turn))}（${COL[g.turn]}色）${NU.r?.seats[seatOf(g.turn)]?.bot?'思考中…':''}${NU.off(seatOf(g.turn))?'，離線了，等他回來':''}`:sel>=0?(dests.length?'點亮起來的位置':'這顆現在動不了，換一顆'):!(net()?g.k:g.log.length)&&g.turn===0?'點一顆紅珠，走到正對面的角':humans().length===1?'輪到你了':`輪到${COL[g.turn]}色`);
   for(const n of[2,3,4,6])$('n'+n).setAttribute('aria-pressed',n===N());
   const on=net();for(const n of[2,3,4,6])$('n'+n).disabled=on&&!!(NU.r||NU.line);
-  for(const k of['undo','hint','new'])$(k).style.display=on?'none':'';$('who').style.display=on?'none':'';for(const k of['lv','first'])$(k).parentNode.style.display=on?'none':'';
+  for(const k of['undo','hint','new'])$(k).style.display=on?'none':'';$('who').style.display=on?'none':'';$('first').parentNode.style.display=on?'none':'';$('lv').parentNode.style.display=on&&(NU.full()||N()<3)?'none':'';
   $('netbox').hidden=!on;$('opp').value=on?'net':'here';$('again').textContent=on&&NU.voted()?'等其他人按再來一局':'再來一局';$('again').disabled=on&&NU.voted();
   $('undo').disabled=on||g.over||busy==='move'||!g.log.some(l=>kind(l.s)==='me');$('hint').disabled=!mine;
   $('snd').textContent=S.snd?'聲音開':'聲音關';$('lv').value=S.lv;$('first').value=S.first;
@@ -290,11 +290,11 @@ $('snd').onclick=()=>{S.snd=!S.snd;store.set();$('snd').textContent=S.snd?'聲�
 const restart=()=>{S.g[S.n]=fresh(S.n);closed=false;go()};
 let ask=0;$('new').onclick=()=>{const g=G(),b=$('new');if(!ask&&g.log.length&&!g.over){b.textContent='確定？';ask=setTimeout(()=>{ask=0;b.textContent='新局'},2500);return}clearTimeout(ask);ask=0;b.textContent='新局';restart()};
 $('again').onclick=()=>net()?NU.again():restart();$('look').onclick=()=>{closed=true;draw()};
-$('lv').onchange=e=>{S.lv=e.target.value;store.set()};
+$('lv').onchange=e=>{S.lv=e.target.value;store.set();if(net())NU.draw()};
 $('first').onchange=e=>{S.first=e.target.value;if(!G().log.length)restart();else store.set()};
 for(const n of[2,3,4,6])$('n'+n).onclick=()=>{if(S.n===n)return;S.n=n;closed=false;cur=-1;if(net())netFresh();base();who();go()};
 function netFresh(){netG={n:S.n,o:E.start(S.n),turn:0,k:0,last:null,rank:[],out:[],over:false,log:[],me:0,first:0};closed=false;cur=-1}
-if(window.NetUI&&NetUI.on)NU=NetUI($('netbox'),{game:'tiaoqi',title:'跳棋',page:'g-tiaoqi.html',opt:()=>String(S.n),optName:r=>r.opt+' 人局',
+if(window.NetUI&&NetUI.on)NU=NetUI($('netbox'),{game:'tiaoqi',title:'跳棋',page:'g-tiaoqi.html',opt:()=>String(S.n),optName:r=>r.opt+' 人局',fill:()=>({lv:+S.lv}),fillName:()=>['初學','普通','高手'][+S.lv],
   place(play){const b=$('netbox'),to=play?$('msg'):$('seats');if(play?b.previousElementSibling!==to:b.nextElementSibling!==to)play?to.after(b):to.before(b)},
   dot:i=>HEX[E.SEATS[netG.n][(i+netG.first)%netG.n]],over:()=>!!netG.over,turnSeat:()=>netG.over?-1:seatOf(netG.turn),
   out:i=>netG.out.includes(seats()[(i+netG.first)%netG.n]),done:i=>netG.rank.includes(seats()[(i+netG.first)%netG.n]),
@@ -313,7 +313,7 @@ else $('opp').querySelector('[value=net]').remove();
 S.net??={};for(const n of[2,3,4,6])S.net[n]??=[0,0];
 if(NU&&NetUI.invited())S.opp='net';if(!NU)S.opp='here';
 $('opp').onchange=e=>{const was=net();if(!was)idle();S.opp=e.target.value;if(was)NU.pause();closed=false;if(net()){netFresh();base();go();NU.enter()}else{base();who();go()}};
-if(NU)$('oppl').append(NetHelp('把棋盤下方的「玩法」改成「連線對戰」，最上面選幾個人玩。',['人數由開房間的人決定，要全部是真人，到齊才會開始。','每局輪流先走，連線時不能悔棋。','3 人以上有人離線超過 1 分鐘，輪到他時其他人可以按「跳過離線的人」。']));
+if(NU)$('oppl').append(NetHelp('把棋盤下方的「玩法」改成「連線對戰」，最上面選幾個人玩。',['人數由開房間的人決定。朋友不夠時，至少兩位真人到了，開房間的人可以按「用電腦補滿」。','每局輪流先走，連線時不能悔棋。','3 人以上有人離線超過 1 分鐘，輪到他時其他人可以按「跳過離線的人」。']));
 if(net())netFresh();
 base();who();go();if(net())NU.enter();
 }

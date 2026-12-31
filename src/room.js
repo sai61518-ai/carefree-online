@@ -67,9 +67,9 @@ export class Room extends DurableObject {
     if (m.t === "again") {
       if (!r.state.over || m.round !== r.round || !r.seats.every(Boolean) || r.again.includes(seat)) return this.tell(ws, seat);
       r.again.push(seat);
-      if (r.seats.every((s, i) => s.gone || r.again.includes(i))) {
+      if (r.seats.every((s, i) => s.gone || s.bot || r.again.includes(i))) {
         const gone = r.seats.some(s => s.gone);
-        r.seats = r.seats.map(s => s.gone ? null : s);
+        if (gone) r.seats = r.seats.map(s => s.gone || s.bot ? null : s); // 缺人就重新等，電腦也先離席
         if (gone) { this.next(1); r.made = Date.now(); } else this.next(r.round + 1);
       }
       await this.save(); return this.all();
@@ -77,8 +77,16 @@ export class Room extends DurableObject {
     // 三人以上：輪到的人離線滿一分鐘，其他人可以跳過他（算他退出這局）
     if (m.t === "skip") {
       const s = this.game.turnSeat?.(r.state) ?? -1, p = r.seats[s];
-      if (r.seats.length < 3 || !r.seats.every(Boolean) || !p || m.round !== r.round || this.online().has(s) || !(now - (p.off ?? now) >= AWAY)) return this.tell(ws, seat);
+      if (r.seats.length < 3 || !r.seats.every(Boolean) || !p || m.round !== r.round || p.bot || p.gone || this.online().has(s) || !(now - (p.off ?? now) >= AWAY)) return this.tell(ws, seat);
       this.game.act(r.state, s, { a: "resign" });
+      await this.save(); return this.all();
+    }
+    // 開房間的人用電腦補滿空位，至少要有兩位真人
+    if (m.t === "fill") {
+      if (!this.game.bot || r.seats.every(Boolean) || r.seats.findIndex(Boolean) !== seat || r.seats.filter(Boolean).length < 2) return this.tell(ws, seat);
+      let n = 0; r.lv = [0, 1, 2].includes(m.lv) ? m.lv : 1;
+      r.seats = r.seats.map(s => s || { id: null, name: "電腦" + ++n, bot: true });
+      this.next(1); r.made = Date.now();
       await this.save(); return this.all();
     }
     if (m.t === "leave") {
@@ -89,13 +97,27 @@ export class Room extends DurableObject {
         r.again = r.again.filter(i => i !== seat);
       } else r.seats[seat] = null;
       this.end(ws, "left");
-      if (!r.seats.some(s => s && !s.gone)) return this.wipe("none");
+      if (!r.seats.some(s => s && !s.gone && !s.bot)) return this.wipe("none");
       if (many) { await this.save(); return this.all(); }
       this.next(1); r.made = Date.now(); // 有人離開就重新等人，不留下半局
       await this.save(); return this.all();
     }
   }
-  next(round) { this.r.round = round; this.r.again = []; this.r.state = this.game.init(round, this.r.opt); }
+  next(round) { this.r.round = round; this.r.again = []; this.r.state = this.game.init(round, this.r.opt);
+    if (this.game.bot) this.r.state.bots = this.r.seats.flatMap((s, i) => s?.bot ? [i] : []);
+  }
+  // 輪到電腦就排一步。有人在線上才走；休眠或更新後，任何人連回來會接著走
+  bots() {
+    const r = this.r, seat = r && r.seats.every(Boolean) && !r.state.over ? this.game.turnSeat?.(r.state) ?? -1 : -1;
+    if (this.timer || !r?.seats[seat]?.bot || !this.online().size) return;
+    this.timer = setTimeout(async () => {
+      this.timer = null;
+      if (this.r !== r || !r.seats.every(Boolean) || r.state.over || this.game.turnSeat(r.state) !== seat || !r.seats[seat].bot) return this.bots();
+      const m = this.game.bot(r.state, r.lv);
+      if (!m || !this.game.act(r.state, seat, m)) this.game.act(r.state, seat, { a: "resign" });
+      await this.save(); this.all();
+    }, this.game.pause(r.state));
+  }
 
   async hello(ws, m) {
     const r = this.r;
@@ -118,12 +140,13 @@ export class Room extends DurableObject {
   online(gone) { return new Set(this.ctx.getWebSockets().filter(w => w !== gone && w.readyState === 1).map(w => this.seatOf(w))); }
   view(gone) {
     const on = this.online(gone), r = this.r, state = this.game.view ? this.game.view(r.state) : r.state;
-    return { t: "room", opt: r.opt, made: r.made, round: r.round, again: r.again, state, seats: r.seats.map((s, i) => s && { name: s.name, on: on.has(i), gone: s.gone }) };
+    return { t: "room", opt: r.opt, made: r.made, round: r.round, again: r.again, state, seats: r.seats.map((s, i) => s && { name: s.name, on: !!s.bot || on.has(i), gone: s.gone, bot: s.bot }) };
   }
   tell(ws, seat) { try { ws.send(JSON.stringify({ ...this.view(), you: seat })); } catch {} }
   all(gone) {
     const v = this.view(gone);
     for (const ws of this.ctx.getWebSockets()) { const you = this.seatOf(ws); if (ws !== gone && you >= 0) try { ws.send(JSON.stringify({ ...v, you })); } catch {} }
+    this.bots();
   }
   webSocketClose(ws, code) { try { ws.close(code === 1006 || code === 1005 ? 1000 : code); } catch {} return this.lost(ws); }
   webSocketError(ws) { return this.lost(ws); }

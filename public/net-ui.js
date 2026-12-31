@@ -45,9 +45,9 @@ window.NetUI=(box,o)=>{
  msg.setAttribute("role","status");nm.maxLength=12;nm.placeholder="玩家";nm.autocomplete="off";nm.className="nname";
  code.maxLength=6;code.inputMode="numeric";code.placeholder="輸入 6 位數房號";code.autocomplete="off";code.setAttribute("aria-label","房號");code.className="ncode";mk.className="r nnew";join.className="r njoin";
  lab.append(nm);const b1=el("div","nb"),b2=el("div","nb");b1.append(mk);b2.append(code,join);lob.append(lab,b1,b2);
- const wait=el("div"),wt=el("p"),big=el("div","nc"),share=el("button","r nshare","傳連結給朋友"),b3=el("div","nb");b3.append(share);wait.append(wt,big,b3);
+ const wait=el("div"),wt=el("p"),big=el("div","nc"),share=el("button","r nshare","傳連結給朋友"),b3=el("div","nb");fill=el("button","nfill","用電腦補滿"),ft=el("p","nf");ft.style.margin="8px 0 0";b3.append(share,fill);wait.append(wt,big,b3,ft);
  const who=el("div"),bar=el("div","nb"),again=el("button","r nagain"),skip=el("button","nskip","跳過離線的人"),res=el("button","nres"),leave=el("button","nleave");bar.append(again,skip,res,leave);
- for(const b of [mk,join,share,again,skip,res,leave])b.type="button";
+ for(const b of [mk,join,share,fill,again,skip,res,leave])b.type="button";
  box.append(msg,lob,wait,who,bar);
  const setName=()=>{Net.name=[...plain(nm.value).trim()].slice(0,12).join("")};
  ui.full=()=>!!ui.r&&ui.r.seats.every(Boolean);
@@ -66,9 +66,12 @@ window.NetUI=(box,o)=>{
   lob.hidden=!idle;wait.hidden=!r||full;bar.hidden=idle;who.hidden=!r;
   who.textContent="";
   if(r){const n=r.seats.filter(Boolean).length;
-   if(!full){wt.textContent=(o.optName?o.optName(r)+"。":"")+"把房號或連結傳給朋友，"+(r.seats.length>2?`到齊就會開始（${n}／${r.seats.length} 人）。`:"對方進來就會開始。");big.textContent=r.code}
+   if(!full){wt.textContent=(o.optName?o.optName(r)+"。":"")+"把房號或連結傳給朋友，"+(r.seats.length>2?`到齊就會開始（${n}／${r.seats.length} 人）。`:"對方進來就會開始。");big.textContent=r.code;
+    // 有電腦可以補位的遊戲：由最先進來的人決定
+    const host=r.seats.findIndex(Boolean)===r.you;fill.hidden=!o.fill||r.seats.length<3||!host;fill.disabled=n<2||!on;fill.textContent=`用電腦補滿（缺 ${r.seats.length-n} 位）`;
+    ft.hidden=!o.fill||r.seats.length<3;ft.textContent=!host?"人不夠的話，開房間的人可以用電腦補滿。":n<2?"等至少一位朋友進來，不夠的人數就能用電腦補。":`電腦棋力：${o.fillName()}。補滿後馬上開始。`}
    r.seats.forEach((s,i)=>{if(!s||(!full&&r.seats.length===2))return;const d=el("div","nw"),c=el("i"),me=i===r.you;c.style.background=o.dot(i)||"transparent";
-    d.append(c,el("b","",plain(s.name)+(me?"（你）":"")),el("small","",s.gone?"已離開":o.out?.(i)?"已退出":me?(on?"在線":"重新連線中"):r.again.includes(i)?"想再來一局":s.on?"在線":"離線"));who.append(d)})}
+    d.append(c,el("b","",plain(s.name)+(me?"（你）":"")),el("small","",s.bot?"電腦":s.gone?"已離開":o.out?.(i)?"已退出":me?(on?"在線":"重新連線中"):r.again.includes(i)?"想再來一局":s.on?"在線":"離線"));who.append(d)})}
   again.hidden=!over;again.disabled=ui.voted()||!on;again.textContent=ui.voted()?"等其他人按再來一局":"再來一局";
   res.hidden=!full||over||!!o.out?.(r.you)||!!o.done?.(r.you);res.disabled=!on;res.textContent=ask==="res"?"確定認輸？":"認輸";
   const t2=full&&!over&&r.seats.length>2&&o.turnSeat?o.turnSeat():-1;skip.hidden=!(t2>=0&&t2!==r.you&&!r.seats[t2].on);skip.disabled=!on;
@@ -90,6 +93,7 @@ window.NetUI=(box,o)=>{
  again.onclick=ui.again;
  res.onclick=()=>twice("res",()=>room.send({t:"act",a:"resign",round:ui.r.round}));
  leave.onclick=()=>ui.r?twice("leave",out):out();
+ fill.onclick=()=>room.send({t:"fill",...o.fill()});
  skip.onclick=()=>{room.send({t:"skip",round:ui.r.round});msg.textContent="對方離線滿 1 分鐘才能跳過，還沒跳過的話請晚點再按";setTimeout(()=>{if(msg.textContent.startsWith("對方離線滿"))msg.textContent=""},6000)};
  share.onclick=async()=>{const url=new URL(o.page,window.NET_INVITE).href.replace(/#.*/,"")+"#room="+ui.r.code,text="來玩"+o.title+"！房號 "+ui.r.code;
   if(navigator.share)try{await navigator.share({title:o.title,text,url});return}catch(e){if(e.name==="AbortError")return}
