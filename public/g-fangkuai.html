@@ -189,7 +189,7 @@ const side=()=>mode==='net'?small*W:92;
 function fit(){
  const w=Math.min(496,document.documentElement.clientWidth-24),play=document.body.classList.contains('play');
  // 遊戲中讓盤面、按鈕剛好放進一個畫面
- const h=innerHeight-(play?10:120)-44-72-16;
+ const h=innerHeight-(play?10:120)-44-(($('pad').offsetHeight||62)+10)-16;
  cell=Math.max(12,Math.min(30,Math.floor(h/20),Math.floor((w-10-(mode==='net'?80:92))/W)));
  small=Math.max(7,Math.min(11,Math.floor((w-10-W*cell)/W),Math.floor((20*cell-(cell<23?236:262))/20)));paint()}
 function status(){
