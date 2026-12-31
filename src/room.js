@@ -21,7 +21,7 @@ export class Room extends DurableObject {
   async create(game, opt) {
     if (this.r) return false;
     this.r = { game, opt, made: Date.now(), round: 1, seats: Array(GAMES[game].seats(opt)).fill(null), again: [], state: GAMES[game].init(1, opt) };
-    if (opt === "bot" && this.game.coach) this.r.seats[1] = { id: null, name: "電腦陪練", bot: true };
+    if (opt === "bot" && (this.game.coach || this.game.run)) this.r.seats[1] = { id: null, name: "電腦陪練", bot: true };
     await this.save(EMPTY);
     return true;
   }
@@ -66,6 +66,11 @@ export class Room extends DurableObject {
       const ready = r.seats.every(Boolean);
       if (!ready || m.round !== r.round || !this.game.act(r.state, seat, m)) return this.tell(ws, seat); // 不合規則：把正確的盤面再給他一次
       await this.save(); return this.all();
+    }
+    // 在中間站計算的遊戲：收到動作馬上套用並送出戰況，不寫入儲存區
+    if (m.t === "cmd") {
+      if (this.game.cmd && r.seats.every(Boolean) && m.round === r.round && this.game.cmd(r.state, seat, m)) return this.beam();
+      return this.game.snap && r.seats.every(Boolean) ? this.beam(ws) : undefined; // 不合規則：把正確的戰況再給他一次
     }
     if (m.t === "again") {
       if (!r.state.over || m.round !== r.round || !r.seats.every(Boolean) || r.again.includes(seat)) return this.tell(ws, seat);
@@ -162,6 +167,29 @@ export class Room extends DurableObject {
     }, this.game.tick);
   }
 
+  // 整場在中間站計算的遊戲：人到齊、有真人在線上才走；都離線就停住並存檔，回來再接著
+  drive() {
+    const live = () => { const r = this.r; return !!r && !!this.game.run && r.seats.every(Boolean) && !r.state.over && this.online().size > 0; };
+    if (!live()) { clearInterval(this.clock); this.clock = null; return; }
+    if (this.clock) return;
+    this.at = this.kept = Date.now();
+    this.clock = setInterval(async () => {
+      if (!live()) { this.drive(); if (this.r) await this.ctx.storage.put("room", this.r); return; }
+      const r = this.r, now = Date.now(), on = this.online(), n = Math.min(40, Math.floor((now - this.at) / this.game.tick));
+      this.at = n === 40 ? now : this.at + n * this.game.tick;
+      const ai = [], humans = []; // 離線超過 10 秒的人由電腦代打
+      r.seats.forEach((s, i) => { if (s.gone) return; if (s.bot) return ai.push(i); humans.push(i); if (!on.has(i) && now - (s.off ?? now) > 10000) ai.push(i); });
+      const outs = r.state.out.length, send = this.game.run(r.state, n, ai, humans, r.lv);
+      if (r.state.over || r.state.out.length !== outs) { this.kept = now; await this.save(); return this.all(); }
+      if (send) this.beam();
+      if (now - this.kept > 5000) { this.kept = now; await this.save(); }
+    }, this.game.tick);
+  }
+  beam(only) {
+    const out = JSON.stringify({ t: "live", round: this.r.round, ...this.game.snap(this.r.state) });
+    for (const o of only ? [only] : this.ctx.getWebSockets()) if (this.seatOf(o) >= 0) try { o.send(out); } catch {}
+  }
+
   async hello(ws, m) {
     const r = this.r;
     if (typeof m.id !== "string" || !/^[0-9a-f]{32}$/.test(m.id) || this.seatOf(ws) >= 0) return this.end(ws, "bad");
@@ -189,7 +217,8 @@ export class Room extends DurableObject {
   all(gone) {
     const v = this.view(gone);
     for (const ws of this.ctx.getWebSockets()) { const you = this.seatOf(ws); if (ws !== gone && you >= 0) try { ws.send(JSON.stringify({ ...v, you })); } catch {} }
-    this.bots(); this.train();
+    if (this.game?.snap && this.r.seats.every(Boolean)) this.beam();
+    this.bots(); this.train(); this.drive();
   }
   webSocketClose(ws, code) { try { ws.close(code === 1006 || code === 1005 ? 1000 : code); } catch {} return this.lost(ws); }
   webSocketError(ws) { return this.lost(ws); }

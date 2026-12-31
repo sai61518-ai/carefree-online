@@ -17,7 +17,7 @@ main{max-width:560px;height:100%;margin:0 auto;padding:8px 8px 0;display:flex;fl
 .row{display:flex;align-items:center;gap:6px}
 button{font:inherit;font-weight:700;min-height:44px;border:0;border-radius:10px;padding:0 12px;background:#fff;color:var(--ink);box-shadow:inset 0 0 0 1px #1d3a2a33;cursor:pointer;white-space:nowrap}
 button:disabled{opacity:.45;cursor:default}button:focus-visible{outline:3px solid #2563c9;outline-offset:2px}
-#lv{flex:1;min-width:0;padding:0 4px}#prev,#next{width:44px;padding:0;flex:none}
+#lv{flex:1;min-width:0;padding:0 4px}#vs{background:#d9381e;color:#fff;box-shadow:none}
 #tip{min-height:34px;padding:6px 4px;font-size:15px;text-align:center}
 #area{flex:1;min-height:0;position:relative;margin:0 -8px}
 #cv{display:block;position:absolute;inset:0;width:100%;height:100%;touch-action:none;-webkit-touch-callout:none}
@@ -27,14 +27,21 @@ button:disabled{opacity:.45;cursor:default}button:focus-visible{outline:3px soli
 #menu b{font-size:17px}#menu .row b{flex:1;text-align:center}
 #menu button[aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--go)}
 #grid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(6,minmax(0,64px));gap:6px}#grid button{min-height:0;padding:0;line-height:1.15;font-size:17px}#grid small{display:block;font-size:11px;font-weight:400;min-height:13px}
+#net{position:fixed;inset:0;z-index:4;background:#f4fbe9;color:var(--ink);overflow:auto;overscroll-behavior:contain;padding:calc(12px + env(safe-area-inset-top,0px)) 12px calc(12px + env(safe-area-inset-bottom,0px));max-width:560px;margin:0 auto;--nh-go:#d9381e}
+#net h2{margin:0;flex:1;font-size:20px}#net p{margin:10px 0 6px}#net button{touch-action:manipulation}
+#many{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:12px}#many button{padding:0}#many button[aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--go)}#nx{width:100%;margin-top:12px}
 </style>
+<script src="net-config.js"></script>
+<script src="net.js"></script>
+<script src="net-ui.js"></script>
 </head>
 <body>
 <main>
-<div class="row"><button type="button" id="prev" aria-label="上一關">◀</button><button type="button" id="lv" aria-label="選關"></button><button type="button" id="pz">暫停</button><button type="button" id="re">重來</button><button type="button" id="next" aria-label="下一關">▶</button></div>
+<div class="row"><button type="button" id="lv" aria-label="選關"></button><button type="button" id="pz">暫停</button><button type="button" id="re">重來</button><button type="button" id="vs">對戰</button></div>
 <div id="tip" role="status"></div>
 <div id="area"><canvas id="cv" aria-label="戰場。從藍色的塔按住，劃到另一座塔放開就會出兵；在空地劃過自己的線可以切斷"></canvas><div id="ov" hidden><b id="oh"></b><span id="ot"></span><button type="button" id="on"></button><button type="button" id="o2">再玩一次</button></div></div>
 </main>
+<div id="net" role="dialog" aria-label="連線對戰" hidden><div class="row"><h2>連線對戰</h2><span id="nq"></span></div><div id="pre"><p>先佔光所有人的塔就贏。幾個人玩？</p><div id="many"><button type="button" data-n="2">2 人</button><button type="button" data-n="3">3 人</button><button type="button" data-n="4">4 人</button><button type="button" data-n="bot">跟電腦</button></div></div><div id="netbox"></div><button type="button" id="nx"></button></div>
 <div id="menu" role="dialog" aria-label="選關" hidden><div class="row"><button type="button" id="mp" aria-label="前 30 關">◀</button><b id="mt"></b><button type="button" id="mn" aria-label="後 30 關">▶</button></div><div id="grid"></div><button type="button" id="mx">關閉</button></div>
 <script>
 /*ENGINE*/
@@ -132,20 +139,41 @@ function level(l,seed=SEEDS[l]||0){const mk=(x,y,o,n,k=0)=>({x,y,o,n,k}),s={t:0,
  // 新兵種第一次出場時，保證看得到
  if(l===3)me.k=1;if(l===6)me.k=2;
  s.O=s.Q=null;return s}
-/*END*/
 // 步調：畫面上的一秒，遊戲裡只走 0.65 秒。規則和難度不變，只是全部放慢
-const PACE=.65;
+const PACE=.65,TICK=DT/PACE*1000,LEAD=39,LIMIT=Math.round(360*PACE/DT); // 對戰：開打前倒數 3 秒、一局最多 6 分鐘
+// 對戰地圖：每個人的位置互相對稱。兩人＝轉半圈，四人＝上下左右翻面，三人＝轉三分之一圈
+function arena(seed,n){const r=rng(seed),mk=(p,o,q,k)=>({x:p.x,y:p.y,o,n:q,k}),s={t:0,T:[],L:[],U:[],R:[],M:[],V:null,B:{},end:0,k:-LEAD,no:seed%300+1};
+ const turn=p=>n===2?[p,{x:10-p.x,y:15.6-p.y}]:n===4?[p,{x:10-p.x,y:15.6-p.y},{x:10-p.x,y:p.y},{x:p.x,y:15.6-p.y}]:[0,1,2].map(i=>{const a=p.x-5,b=p.y-7.8,c=Math.cos(i*Math.PI*2/3),d=Math.sin(i*Math.PI*2/3);return{x:5+a*c-b*d,y:7.8+a*d+b*c}});
+ const land=r(),river=n!==3&&land<.4,hill=!river&&land<.75,ring=n===2?5:3;
+ for(let go=0;go<400;go++){s.T=[];s.R=[];s.M=[];s.V=null;s.O=s.Q=null;
+  if(river){const f=.7+r()*.6;s.V={y:7.8,k:n===2?(r()-.5)*.5:0,f,p:-5*f,w:n===2?.3+r()*.5:0}}
+  if(hill){if(n===2&&r()<.6)s.M=turn({x:2.2+r()*1.4,y:6+r()*3.6}).map(p=>({...p,r:1.5}));else s.M=[{x:5,y:7.8,r:n===3?1.4:1.7}];if(s.M.length>1&&far(s.M[0],s.M[1])<3.4)continue}
+  const okay=l=>l.every((p,i)=>p.x>=1.1&&p.x<=8.9&&p.y>=1.9&&p.y<=13.8&&s.T.every(t=>far(t,p)>2.25)&&l.every((q,j)=>j<=i||far(p,q)>2.25)&&(!river||offV(s,p)>1.05)&&s.M.every(h=>far(h,p)>h.r+.45));
+  const kind=Math.floor(r()*3),home=turn(n===2?{x:2.5+r()*5,y:12.6+r()}:n===4?{x:1.5+r(),y:12.4+r()}:{x:5,y:12.2});if(!okay(home))continue;home.forEach((p,i)=>s.T.push(mk(p,i+1,12,kind)));
+  for(let i=0,got=1;i<900&&got<ring;i++){const l=turn({x:1.1+r()*7.8,y:1.9+r()*11.9});if(!okay(l))continue;got++;const q=4+Math.floor(r()*9),k=Math.floor(r()*3);for(const p of l)s.T.push(mk(p,0,q,k))}
+  if(s.T.length<ring*n)continue;
+  const seen=new Set([0]),q=[0];while(q.length){const a=q.pop();for(let b=0;b<s.T.length;b++)if(!seen.has(b)&&open(s,a,b)){seen.add(b);q.push(b)}}
+  if(seen.size===s.T.length)break}
+ s.O=s.Q=null;return s}
+// 走一小步；倒數時只數數字
+const tick=s=>{s.k++;return s.k>0?step(s):[]};
+// 會變動的部分打包成短短的陣列；地圖用種子就能算出來，不用送
+const r3=v=>Math.round(v*1000)/1000;
+const pack=s=>({k:s.k,T:s.T.map(t=>[t.o,r3(t.n),t.turn||0,r3(t.wait||0),(t.q||[]).map(w=>[w.k,w.h])]),L:s.L.map(l=>[l.a,l.b,r3(l.acc)]),U:s.U.map(u=>[u.a,u.b,r3(u.d),u.o,u.k,u.h]),B:Object.entries(s.B).map(([k,v])=>[+k,r3(v)])});
+function unpack(s,m,who=o=>o){s.k=m.k;m.T.forEach((v,i)=>{const t=s.T[i];t.o=v[0]&&who(v[0]);t.n=v[1];t.turn=v[2];t.wait=v[3];t.q=v[4].map(([k,h])=>({k,h}))});s.L=m.L.map(([a,b,acc])=>({a,b,acc}));s.B=Object.fromEntries(m.B);
+ s.U=m.U.map(([a,b,d,o,k,h])=>{const A=s.T[a],B=s.T[b],len=far(A,B),z=d/len,v=KIND[k].v*DT*slope(s,A.x+(B.x-A.x)*z,A.y+(B.y-A.y)*z,B.x-A.x,B.y-A.y);return{a,b,d,was:Math.max(0,d-v),len,o:who(o),k,h}})}
+/*END*/
 const $=id=>document.getElementById(id);
 let S={lv:1,top:1,best:{}};try{const o=JSON.parse(localStorage.getItem('gongta-v1'));if(o)S={...S,...o}}catch(e){}
 S.lv=Math.max(1,Math.min(LAST,S.lv|0||1));
 if(!S.pace){for(const k in S.best)S.best[k]=Math.round(S.best[k]/PACE*10)/10;S.pace=1} // 舊紀錄換算成現在的步調
 const save=()=>{try{localStorage.setItem('gongta-v1',JSON.stringify(S))}catch(e){}};
-let bank=0,s,going,paused,ai,fx=[],drag=null,slice=null,over=false,shown=0;
+let net=false,bank=0,s,going,paused,ai,fx=[],drag=null,slice=null,over=false,shown=0;
 const clock=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
 const TIPS={1:'按住藍塔，劃到灰塔再放開',2:'10 級變營地可劃 2 條線，30 級變城堡可劃 3 條',3:'新兵種騎兵：跑得最快，適合搶塔',4:'在空地劃過自己的線，就能切斷它',5:'劃到自己的塔是送援軍，幫它升級',6:'新兵種坦克：走得慢，一台抵三個兵，攻塔更痛',7:'沒在出兵的塔會自己慢慢升級',8:'線不能穿過水池和別座塔',9:'敵人不只一家，他們也會互打',10:'山坡：上坡會變慢，下坡恢復原本速度',12:'第一次劃過河要花 5 秒搭橋，搭好兩邊都能走'};
 const tip=t=>{if($('tip').textContent!==t)$('tip').textContent=t};
 function start(){s=level(S.lv);going=paused=over=false;bank=0;fx=[];drag=slice=null;const f=foe(S.lv);ai=[2,3,4].map((o,i)=>({o,wait:f.gap*(.6+i*.25)}));$('ov').hidden=true;$('pz').textContent='暫停';$('pz').disabled=true;
- $('lv').textContent=`第 ${S.lv} 關 ▾`;$('prev').disabled=S.lv<2;$('next').disabled=S.lv>=LAST;tip(TIPS[S.lv]||(S.best[S.lv]?`最快紀錄 ${clock(S.best[S.lv])}`:'劃出第一條線就開始'));save()}
+ $('lv').textContent=`第 ${S.lv} 關 ▾`;tip(TIPS[S.lv]||(S.best[S.lv]?`最快紀錄 ${clock(S.best[S.lv])}`:'劃出第一條線就開始'));save()}
 function finish(){over=true;const win=s.end===1;$('pz').disabled=true;drag=slice=null;
  if(win){const b=S.best[S.lv],now=s.t/PACE,rec=!b||now<b;if(rec)S.best[S.lv]=Math.round(now*10)/10;S.top=Math.max(S.top,Math.min(LAST,S.lv+1));$('oh').textContent=S.lv===LAST?'全部破關！':'全部攻下！';$('ot').textContent=`用了 ${clock(now)}`+(b?(rec?'，新紀錄！':`　最快 ${clock(b)}`):'');$('on').textContent=S.lv===LAST?'從第 1 關再玩':'下一關'}
  else{$('oh').textContent='塔都被佔走了';$('ot').textContent=`撐了 ${clock(s.t/PACE)}`;$('on').textContent='再試一次'}
@@ -156,11 +184,11 @@ function pause(p){if(!going||over||paused===p)return;paused=p;drag=slice=null;$(
 let page=0;
 function menu(){$('mt').textContent=`${LAND[page][0]}　${page*30+1}～${page*30+30} 關`;$('mp').disabled=!page;$('mn').disabled=page>8;
  $('grid').replaceChildren(...Array.from({length:30},(_,i)=>{const l=page*30+i+1,b=document.createElement('button'),z=document.createElement('small');b.type='button';b.append(String(l));z.textContent=S.best[l]?'✓ '+clock(S.best[l]):'';b.append(z);b.setAttribute('aria-pressed',l===S.lv);b.onclick=()=>{$('menu').hidden=true;goto(l)};return b}))}
-$('lv').onclick=()=>{pause(true);page=Math.floor((S.lv-1)/30);menu();$('menu').hidden=false};$('mx').onclick=()=>{$('menu').hidden=true;pause(false)};
+$('lv').onclick=()=>{if(net)return;pause(true);page=Math.floor((S.lv-1)/30);menu();$('menu').hidden=false};$('mx').onclick=()=>{$('menu').hidden=true;pause(false)};
 $('mp').onclick=()=>{page--;menu()};$('mn').onclick=()=>{page++;menu()};
-$('pz').onclick=()=>pause(!paused);$('re').onclick=()=>start();$('o2').onclick=()=>start();$('prev').onclick=()=>goto(S.lv-1);$('next').onclick=()=>goto(S.lv+1);
-$('on').onclick=()=>{if(paused)return pause(false);goto(s.end===1?(S.lv===LAST?1:S.lv+1):S.lv)};
-document.addEventListener('visibilitychange',()=>{if(document.hidden)pause(true)});
+$('pz').onclick=()=>pause(!paused);$('re').onclick=()=>start();$('o2').onclick=()=>net?lobby(true):start();
+$('on').onclick=()=>{if(net)return NU.again();if(paused)return pause(false);goto(s.end===1?(S.lv===LAST?1:S.lv+1):S.lv)};
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&!net)pause(true)});
 // 外層的「？玩法」打開時先停住
 const reading=()=>{try{return parent!==window&&!!parent.document.getElementById('ghelp')}catch(e){return false}};
 
@@ -168,7 +196,7 @@ const reading=()=>{try{return parent!==window&&!!parent.document.getElementById(
 const cv=$('cv'),x=cv.getContext('2d'),DPR=Math.min(3,devicePixelRatio||1);let u=30,ox=0,oy=0,vw=0,vh=0,bg=null,bgFor=null;const art=new Map();
 const COL=[['#a3a79e','#7f847b','#c9ccc4'],['#2f7bea','#1c55b0','#8dbcff'],['#e5484d','#a8272f','#ffaaa8'],['#f08a24','#b05d0c','#ffcf94'],['#9a55d8','#6a309f','#d9b5fa']];
 const FONT='"PingFang TC","Noto Sans TC","Noto Sans CJK TC",sans-serif';
-function fit(){const a=$('area');vw=a.clientWidth;vh=a.clientHeight;if(!vw||!vh)return;cv.width=Math.round(vw*DPR);cv.height=Math.round(vh*DPR);u=Math.min(vw/W,(vh-16)/(H-.4));ox=(vw-W*u)/2;oy=16+(vh-16-(H-.4)*u)/2-.2*u;art.clear();bgFor=null}
+function fit(){const a=$('area');vw=a.clientWidth;vh=a.clientHeight;if(!vw||!vh)return;cv.width=Math.round(vw*DPR);cv.height=Math.round(vh*DPR);const z=net?36:16;u=Math.min(vw/W,(vh-z)/(H-.4));ox=(vw-W*u)/2;oy=z+(vh-z-(H-.4)*u)/2-.2*u;art.clear();bgFor=null}
 // 兵種小牌子的圖案，畫在半徑 1 的範圍裡
 const ICON=[c=>{c.beginPath();c.moveTo(-.55,-.7);c.lineTo(.55,-.7);c.quadraticCurveTo(.6,.35,0,.85);c.quadraticCurveTo(-.6,.35,-.55,-.7);c.fill()},
  c=>{c.beginPath();c.moveTo(-.55,.85);c.quadraticCurveTo(-.75,-.35,-.05,-.7);c.lineTo(.02,-1);c.lineTo(.25,-.72);c.quadraticCurveTo(.5,-.5,.85,-.02);c.quadraticCurveTo(.85,.3,.55,.26);c.quadraticCurveTo(.3,.1,.12,.12);c.quadraticCurveTo(.15,.45,.5,.85);c.closePath();c.fill()},
@@ -263,7 +291,7 @@ const DECO={flower(g,r,i){if(i%3)return tuft(g,'#6fae5c');dots(g,5,.07,.05,['#ff
  candy(g,r,i){const c=['#ff7fb0','#8fd6ff','#ffd35c','#a5e39a'][i%4];if(i%3)return dots(g,1,0,.07,c);g.rotate(r()*3);g.fillStyle=c;g.beginPath();g.arc(0,0,.11,0,7);g.moveTo(-.1,0);g.lineTo(-.24,-.09);g.lineTo(-.24,.09);g.moveTo(.1,0);g.lineTo(.24,-.09);g.lineTo(.24,.09);g.fill()}};
 const tuft=(g,c)=>{g.strokeStyle=c;g.lineWidth=.045;g.lineCap='round';g.beginPath();for(const z of[-.12,0,.12]){g.moveTo(z*.5,0);g.lineTo(z,-.18)}g.stroke()};
 const dots=(g,n,d,z,c,mid)=>{g.fillStyle=c;for(let k=0;k<n;k++){g.beginPath();g.arc(Math.cos(k*6.283/n)*d,Math.sin(k*6.283/n)*d,z,0,7);g.fill()}if(mid){g.fillStyle=mid;g.beginPath();g.arc(0,0,z,0,7);g.fill()}};
-function ground(){if(bgFor===s)return;bgFor=s;bg=document.createElement('canvas');bg.width=cv.width;bg.height=cv.height;const g=bg.getContext('2d');g.scale(DPR,DPR);const r=rng(S.lv*31+7),[,a0,a1,deco,pond]=land(S.lv);
+function ground(){if(bgFor===s)return;bgFor=s;bg=document.createElement('canvas');bg.width=cv.width;bg.height=cv.height;const g=bg.getContext('2d');g.scale(DPR,DPR);const r=rng((s.no||S.lv)*31+7),[,a0,a1,deco,pond]=land(s.no||S.lv);
  const q=g.createLinearGradient(0,0,0,vh);q.addColorStop(0,a0);q.addColorStop(1,a1);g.fillStyle=q;g.fillRect(0,0,vw,vh);
  for(let i=0;i<9;i++){g.fillStyle='#ffffff1f';g.beginPath();g.ellipse(r()*vw,r()*vh,u*(1+r()*2),u*(.5+r()),0,0,7);g.fill()}
  for(let i=0;i<54;i++){const a=r()*vw,b=r()*vh;g.save();g.translate(a,b);g.scale(u,u);DECO[deco](g,r,i);g.restore()}
@@ -315,8 +343,9 @@ function draw(){if(!vw)return;const now=performance.now();ground();x.setTransfor
  if(slice&&slice.length>1){x.strokeStyle='#fff';x.lineWidth=u*.12;x.lineCap=x.lineJoin='round';x.beginPath();slice.forEach((p,i)=>x[i?'lineTo':'moveTo'](...P(p)));x.stroke()}
  // 上方的勢力條
  const sum=[1,2,3,4].map(o=>s.T.reduce((n,t)=>n+(t.o===o?t.n+3:0),0)),all=sum.reduce((a,b)=>a+b)||1;let at=8;const bw=vw-16;x.save();x.beginPath();x.roundRect(8,4,bw,10,5);x.clip();sum.forEach((n,i)=>{x.fillStyle=COL[i+1][0];x.fillRect(at,4,bw*n/all+1,10);at+=bw*n/all});x.restore();
+ if(net)legend();
  // 第一關：手指示範
- if(S.lv===1&&!going&&!drag){const z=now%2000/1400;if(z<1){const a=s.T[0],b=s.T[1],p=ox+(a.x+(b.x-a.x)*z)*u,q=oy+(a.y+(b.y-a.y)*z)*u;x.fillStyle='#fff';x.strokeStyle='#1c3f7a';x.lineWidth=3;x.beginPath();x.arc(p,q,u*.32,0,7);x.fill();x.stroke()}}}
+ if(S.lv===1&&!going&&!net&&!drag){const z=now%2000/1400;if(z<1){const a=s.T[0],b=s.T[1],p=ox+(a.x+(b.x-a.x)*z)*u,q=oy+(a.y+(b.y-a.y)*z)*u;x.fillStyle='#fff';x.strokeStyle='#1c3f7a';x.lineWidth=3;x.beginPath();x.arc(p,q,u*.32,0,7);x.fill();x.stroke()}}}
 
 /* ---------- 手指操作 ---------- */
 const at=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left-ox)/u,y:(e.clientY-r.top-oy)/u}};
@@ -326,9 +355,9 @@ const cross=(a,b,c,d)=>{const f=(p,q,r)=>(q.x-p.x)*(r.y-p.y)-(q.y-p.y)*(r.x-p.x)
 cv.onpointerdown=e=>{if(!e.isPrimary||over||paused)return;e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(z){}const p=at(e),a=pick(p,t=>t.o===1,.85);if(a>=0){drag={a,...p,to:-1};beep(420,.04)}else slice=[p]};
 cv.onpointermove=e=>{if(!e.isPrimary)return;const p=at(e);
  if(drag){if(s.T[drag.a].o!==1){drag=null;return}Object.assign(drag,p);drag.to=pick(p,(t,i)=>i!==drag.a)}
- else if(slice){const q=slice[slice.length-1];if(Math.hypot(p.x-q.x,p.y-q.y)<.08)return;for(const l of[...s.L]){const A=s.T[l.a],B=s.T[l.b];if(A.o!==1||!trail(A,B).some((w,i,m)=>i&&cross(q,p,m[i-1],w)))continue;cut(s,l.a,l.b);fx.push({x:p.x,y:p.y,t:performance.now()});beep(260,.08)}slice.push(p);if(slice.length>10)slice.shift()}};
+ else if(slice){const q=slice[slice.length-1];if(Math.hypot(p.x-q.x,p.y-q.y)<.08)return;for(const l of[...s.L]){const A=s.T[l.a],B=s.T[l.b];if(A.o!==1||!trail(A,B).some((w,i,m)=>i&&cross(q,p,m[i-1],w)))continue;if(net&&!NU.cmd({a:'cut',x:l.a,y:l.b}))continue;cut(s,l.a,l.b);fx.push({x:p.x,y:p.y,t:performance.now()});beep(260,.08)}slice.push(p);if(slice.length>10)slice.shift()}};
 cv.onpointerup=e=>{if(!e.isPrimary)return;if(drag&&drag.to>=0&&!over){const{a,to}=drag;if(!open(s,a,to)){tip(s.R.some(r=>off(r,s.T[a],s.T[to])<r.r)?'線不能穿過水池':'中間隔著別座塔，過不去');beep(150,.1)}
-  else if(link(s,1,a,to)){beep(620,.07);if(!going){going=true;if(!TIPS[S.lv])tip('');$('pz').disabled=false}}}drag=slice=null};
+  else if((!net||NU.cmd({a:'link',x:a,y:to}))&&link(s,1,a,to)){beep(620,.07);if(!going){going=true;if(!TIPS[S.lv])tip('');$('pz').disabled=false}}}drag=slice=null};
 cv.onpointercancel=()=>{drag=slice=null};
 for(const t of['touchstart','touchend'])cv.addEventListener(t,e=>e.preventDefault(),{passive:false});
 document.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
@@ -336,12 +365,51 @@ let AC;function beep(f,d){try{AC=AC||new(window.AudioContext||window.webkitAudio
 
 let prev=0;
 function frame(t){const dt=Math.min(.1,Math.max(0,t-prev)/1000);prev=t;
- if(going&&!paused&&!over&&!reading()){bank+=dt*PACE;const f=foe(S.lv);while(bank>=DT&&!over){bank-=DT;
+ if(net)follow();
+ else if(going&&!paused&&!over&&!reading()){bank+=dt*PACE;const f=foe(S.lv);while(bank>=DT&&!over){bank-=DT;
    for(const a of ai){a.wait-=DT;if(a.wait<=0){a.wait=f.gap*(.75+Math.random()*.5);think(s,a.o,f.jit,Math.random)}}
    for(const e of step(s)){if(e.e==='hit')fx.push({x:e.x,y:e.y-lift(e.x,e.y),t});else if(e.e==='bridge'){if(e.o===1)beep(560,.12)}else{fx.push({i:e.i,t});if(e.o===1)beep(740,.14);else if(e.was===1)beep(190,.2)}}
    if(s.end)finish()}}
  draw();requestAnimationFrame(frame)}
-addEventListener('resize',fit);start();fit();requestAnimationFrame(frame);
+/* ---------- 連線對戰 ----------
+   勝負和兵的位置都由中間站計算。手機收到戰況後用同一套規則往下推，所以畫面是順的，網路慢一點也不會亂 */
+let NU=null,want='2',skew=null,quiet=0,round='';
+const HUE=['#2f7bea','#e5484d','#f08a24','#9a55d8'];
+// 每個人看到的自己都是藍色、在下面；其他人照座位順序上色
+const who=o=>{const y=NU.r.you+1;return o===y?1:o<y?o+1:o};
+const flip=s=>{if(s.T[NU.r.you].y>=7.8)return;const f=p=>{p.x=10-p.x;p.y=15.6-p.y};s.T.forEach(f);s.M.forEach(f);s.R.forEach(f)};
+const lobby=b=>{$('net').hidden=!b;room()};
+function legend(){if(!NU?.r)return;const l=NU.r.seats.map((p,i)=>[who(i+1),i===NU.r.you?'你':NU.nameOf(i),NU.r.state.out.includes(i)||!p?.on]).sort((a,b)=>a[0]-b[0]),z=Math.min(15,vw/26),w=(vw-16)/l.length;x.font=`700 ${z}px ${FONT}`;x.textBaseline='middle';x.textAlign='left';
+ l.forEach(([o,n,dim],i)=>{const a=8+i*w;let q=n;while(q.length>1&&x.measureText(q).width>w-24)q=q.slice(0,-1);x.globalAlpha=dim?.5:1;x.fillStyle='#ffffffc8';x.beginPath();x.roundRect(a,17,Math.min(w-4,x.measureText(q).width+26),20,10);x.fill();x.fillStyle=COL[o][0];x.beginPath();x.arc(a+10,27,5,0,7);x.fill();x.fillStyle='#1d3a2a';x.fillText(q,a+19,28);x.globalAlpha=1});
+ if(s.k<0)word(String(Math.ceil(-s.k*TICK/1000)),vw/2,vh*.42,90)}
+function heard(evs){for(const e of evs)if(e.e==='hit')fx.push({x:e.x,y:e.y-lift(e.x,e.y),t:performance.now()});else if(e.e==='take')took(e.i,e.was,e.o)}
+const took=(i,was,o)=>{fx.push({i,t:performance.now()});if(o===1)beep(740,.14);else if(was===1)beep(190,.2)};
+// 照中間站的時鐘往前推
+function follow(){if(!NU?.full()||skew===null)return;const t=performance.now()/TICK+skew,z=Math.floor(t);if(over)return;if(performance.now()-quiet>3000){bank=DT;return room()}
+ for(let i=0;s.k<z&&i<40;i++)heard(tick(s));bank=s.k<=z?(t-z)*DT:DT;const left=Math.ceil((LIMIT-Math.max(0,s.k))*TICK/1000-.99);if(left!==shown){shown=left;room()}}
+function news(m){if(!net||!s.arena)return;const n=performance.now(),got=m.k-n/TICK;quiet=n;skew=skew===null||got<skew-8?got:Math.max(skew-.05,got);
+ const was=s.T.map(t=>t.o);unpack(s,m,who);const z=Math.floor(n/TICK+skew);for(let i=0;s.k<z&&i<40;i++)tick(s);s.T.forEach((t,i)=>{if(t.o!==was[i])took(i,was[i],t.o)});if(drag&&s.T[drag.a].o!==1)drag=null}
+// 上面那排字和按鈕
+function room(){const full=!!NU?.full();for(const k of['pz','re'])$(k).hidden=net;$('vs').textContent=net?'選單':'對戰';if(!net)return;
+ $('pre').hidden=!!NU.r;$('nx').textContent=full?'回到遊戲':'回到單人闖關';$('lv').textContent=full&&!over?`剩 ${clock(shown||360)}`:'連線對戰';
+ const st=NU.status(),gone=full&&!over?NU.r.seats.findIndex((p,i)=>i!==NU.r.you&&!p.on&&!NU.r.state.out.includes(i)):-1;
+ tip(st||(over?'這局結束':NU.r.state.out.includes(NU.r.you)?'你的塔沒了，可以繼續看':performance.now()-quiet>3000?'等中間站回應…':gone>=0?`${NU.nameOf(gone)} 離線，由電腦代打`:'先佔光所有人的塔就贏'))}
+function result(){const o=NU.r.state.over,me=o.w===NU.r.you,n=NU.nameOf(o.w);$('oh').textContent=me?'你贏了！':n+' 贏了';$('ot').textContent=o.why==='time'?'時間到，等級加起來最高的人贏':o.why==='resign'?(me?'對手認輸或離開了':'其他人認輸了'):me?'所有的塔都是你的':'再來一局討回來';$('on').textContent=NU.voted()?'等其他人按再來一局':'再來一局';$('o2').hidden=false;$('o2').textContent='離開';$('ov').hidden=false}
+function onRoom(r){const full=NU.full(),id=r.code+'/'+r.state.seed;
+ if(!full){round='';over=false;$('ov').hidden=true;$('net').hidden=false;return room()}
+ if(round!==id){round=id;s=arena(r.state.seed,r.seats.length);s.arena=true;s.T.forEach(t=>{if(t.o)t.o=who(t.o)});flip(s);going=true;paused=over=false;fx=[];drag=slice=skew=null;quiet=performance.now();bank=shown=0;$('ov').hidden=true;$('net').hidden=true;$('menu').hidden=true;fit();beep(560,.15)}
+ if(r.state.over){if(!over){over=true;drag=slice=null;beep(r.state.over.w===r.you?880:150,.3)}result()}
+ room()}
+function vs(){if(net)return lobby(true);net=true;s=arena(1+Math.floor(Math.random()*1e6),2);s.T.forEach(t=>t.n=Math.floor(t.n));over=paused=false;going=false;fx=[];$('ov').hidden=true;$('menu').hidden=true;$('net').hidden=false;fit();NU.enter();room()}
+function solo(){net=false;round='';skew=null;NU.pause();$('net').hidden=true;$('o2').textContent='再玩一次';start();room();fit()}
+if(window.NetUI&&NetUI.on){NU=NetUI($('netbox'),{game:'gongta',title:'劃線攻塔',page:'g-gongta.html',opt:()=>want,optName:r=>r.seats.length+' 人對戰',dot:i=>HUE[who(i+1)-1],out:i=>!!NU?.r?.state.out.includes(i),over:()=>!!NU?.r?.state.over,
+  fill:()=>({lv:1}),fillName:()=>'普通',onRoom,onLive:news,onReset(){round='';skew=null;over=false;$('ov').hidden=true;if(net){$('net').hidden=false;room()}},onLine(){if(net)room()},onInvite(){if(!net)vs()}});
+ const many=()=>{for(const b of $('many').children)b.setAttribute('aria-pressed',b.dataset.n===want)};for(const b of $('many').children)b.onclick=()=>{want=b.dataset.n;many()};many();
+ $('vs').onclick=vs;$('nx').onclick=()=>NU.full()?lobby(false):solo();
+ $('nq').append(NetHelp('在劃線攻塔點右上角的「對戰」。',['每個人看到的自己都是藍色。','有人離線超過 10 秒，電腦會先代打，回來就接手。','一局最多 6 分鐘，時間到就比等級總和。']))}
+else $('vs').hidden=true;
+addEventListener('resize',fit);start();fit();if(NU&&(NetUI.invited()||Net.saved('gongta')))vs();requestAnimationFrame(frame);
 </script>
+<script src="back.js"></script>
 </body>
 </html>
