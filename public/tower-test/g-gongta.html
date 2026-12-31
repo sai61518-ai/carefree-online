@@ -386,6 +386,7 @@ function frame(t){const dt=Math.min(.1,Math.max(0,t-prev)/1000);prev=t;
  draw();requestAnimationFrame(frame)}
 /* ---------- 連線對戰 ----------
    勝負和兵的位置都由中間站計算。手機收到戰況後用同一套規則往下推，所以畫面是順的，網路慢一點也不會亂 */
+const VER=2; // 跟中間站的 gongta.js 一致
 let NU=null,want='2',skew=null,quiet=0,round='';
 const HUE=['#2f7bea','#e5484d','#f08a24','#9a55d8'];
 // 每個人看到的自己都是藍色、在下面；其他人照座位順序上色
@@ -408,7 +409,9 @@ function room(){const full=!!NU?.full();for(const k of['pz','re'])$(k).hidden=ne
  const st=NU.status(),gone=full&&!over?NU.r.seats.findIndex((p,i)=>i!==NU.r.you&&!p.on&&!NU.r.state.out.includes(i)):-1;
  tip(st||(over?'這局結束':NU.r.state.out.includes(NU.r.you)?'你的塔沒了，可以繼續看':performance.now()-quiet>3000?'等中間站回應…':gone>=0?`${NU.nameOf(gone)} 離線，由電腦代打`:'先佔光所有人的塔就贏'))}
 function result(){const o=NU.r.state.over,me=o.w===NU.r.you,n=NU.nameOf(o.w);$('oh').textContent=me?'你贏了！':n+' 贏了';$('ot').textContent=o.why==='time'?'時間到，等級加起來最高的人贏':o.why==='resign'?(me?'對手認輸或離開了':'其他人認輸了'):me?'所有的塔都是你的':'再來一局討回來';$('on').textContent=NU.voted()?'等其他人按再來一局':'再來一局';$('o2').hidden=false;$('o2').textContent='離開';$('ov').hidden=false}
-function onRoom(r){const full=NU.full(),id=r.code+'/'+r.state.seed;
+// 開著舊網頁、中間站已經換新版：自動重新整理一次，還是舊的就請人重開
+function stale(r){if(r.state.ver===VER)return false;let last=0;try{last=+sessionStorage.getItem('gongta-re')||0;sessionStorage.setItem('gongta-re',Date.now())}catch(e){last=Date.now()}if(Date.now()-last>60000)location.reload();else{$('net').hidden=false;NU.draw('遊戲有新版，請關掉網頁再打開一次')}return true}
+function onRoom(r){if(stale(r))return;const full=NU.full(),id=r.code+'/'+r.state.seed;
  if(!full){round='';over=false;$('ov').hidden=true;$('net').hidden=false;if(trial&&r.seats[r.you])setTimeout(()=>$('netbox').querySelector('.nfill').click());return room()}
  trial=false;
  if(round!==id){round=id;s=arena(r.state.seed,r.seats.length);s.arena=true;s.T.forEach(t=>{if(t.o)t.o=who(t.o)});flip(s);going=true;paused=over=false;fx=[];drag=slice=skew=null;quiet=performance.now();bank=shown=0;$('ov').hidden=true;$('net').hidden=true;$('menu').hidden=true;fit();beep(560,.15)}

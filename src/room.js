@@ -14,7 +14,10 @@ export class Room extends DurableObject {
     super(ctx, env);
     this.rate = new WeakMap(); this.seen = {};
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
-    ctx.blockConcurrencyWhile(async () => { this.r = await ctx.storage.get("room") ?? null; });
+    ctx.blockConcurrencyWhile(async () => { this.r = await ctx.storage.get("room") ?? null;
+      // 規則改版前留下來的房間：舊戰況接不上新規則，直接開新的一局
+      if (this.r && this.game?.ver && this.r.state.ver !== this.game.ver) this.next(this.r.round + 1);
+    });
   }
   get game() { return GAMES[this.r.game]; }
 
@@ -179,7 +182,9 @@ export class Room extends DurableObject {
       this.at = n === 40 ? now : this.at + n * this.game.tick;
       const ai = [], humans = []; // 離線超過 10 秒的人由電腦代打
       r.seats.forEach((s, i) => { if (s.gone) return; if (s.bot) return ai.push(i); humans.push(i); if (!on.has(i) && now - (s.off ?? now) > 10000) ai.push(i); });
-      const outs = r.state.out.length, send = this.game.run(r.state, n, ai, humans, r.lv);
+      const outs = r.state.out.length; let send;
+      try { send = this.game.run(r.state, n, ai, humans, r.lv); }
+      catch (e) { console.error("run", r.game, e); this.next(r.round + 1); await this.save(); return this.all(); } // 算不下去就重開一局，不要讓大家卡住
       if (r.state.over || r.state.out.length !== outs) { this.kept = now; await this.save(); return this.all(); }
       if (send) this.beam();
       if (now - this.kept > 5000) { this.kept = now; await this.save(); }

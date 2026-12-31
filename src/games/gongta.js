@@ -4,11 +4,13 @@ import { arena, tick, pack, link, cut, think, DT, TICK, LIMIT } from "./gongta-e
 const LEVEL = [[4, 5], [2.6, 3], [1.5, 1.5]]; // 電腦幾秒想一次、亂選的程度
 const alive = s => [...Array(s.n).keys()].filter(i => !s.out.includes(i));
 const force = (s, i) => s.sim.T.reduce((a, t) => a + (t.o === i + 1 ? t.n + .01 : 0), 0);
+const VER = 2; // 規則或戰況格式改了就加 1，跟 g-gongta.html 的 VER 一致
 export default {
+  ver: VER,
   opts: ["2", "3", "4", "bot"], // bot＝兩人局，對手是電腦
   seats: o => o === "3" ? 3 : o === "4" ? 4 : 2,
-  init: (round, o) => { const seed = 1 + Math.floor(Math.random() * 2147483646), n = o === "3" ? 3 : o === "4" ? 4 : 2; return { seed, n, out: [], over: null, sim: arena(seed, n), wait: {}, since: 0 }; },
-  view: ({ seed, n, out, over }) => ({ seed, n, out, over }),
+  init: (round, o) => { const seed = 1 + Math.floor(Math.random() * 2147483646), n = o === "3" ? 3 : o === "4" ? 4 : 2; return { ver: VER, seed, n, out: [], over: null, sim: arena(seed, n), wait: {}, since: 0 }; },
+  view: ({ ver, seed, n, out, over }) => ({ ver, seed, n, out, over }),
   snap: s => pack(s.sim),
   bot: () => null, solo: true, // 可以用電腦補位，一位真人也行
   tick: TICK,
