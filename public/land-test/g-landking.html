@@ -238,7 +238,7 @@ function draw(){if(!map||!VW)return;const x=$("cv").getContext("2d");x.setTransf
  const L=S.alive.length,w=(VW-12-(L-1)*6)/L;for(let p=0;p<L;p++){const X=6+p*(w+6),on=S.turn===p&&S.win<0,c=C[p];x.globalAlpha=S.alive[p]?1:.4;x.beginPath();x.roundRect(X,5,w,36,10);x.fillStyle=c[2];x.fill();if(on){x.strokeStyle="#ffe06a";x.lineWidth=3;x.stroke()}
   x.fillStyle="#fff";x.textAlign="center";x.textBaseline="middle";x.font=`700 14px ${FONT}`;{let t=p===ME?`你（${COLOR[p]}）`:nick(p);while(t.length>1&&x.measureText(t).width>w-8)t=t.slice(0,-1);x.fillText(t,X+w/2,16)};x.font=`600 13px ${FONT}`;x.fillText(S.alive[p]?`${landsOf(S,p)} 地　${S.n.reduce((a,n,i)=>a+(S.own[i]===p?n:0),0)} 兵`:"出局",X+w/2,31);x.globalAlpha=1}
  // 下方提醒：誰剋誰
- {const Y=VH-15;x.font=`700 14px ${FONT}`;x.textAlign="center";x.textBaseline="middle";x.fillStyle="#17335c";x.fillText("槍（山）剋 騎（平原）剋 弓（森林）剋 槍",VW/2,Y)}
+ {const Y=VH-15;x.font=`700 14px ${FONT}`;x.textAlign="center";x.textBaseline="middle";x.fillStyle="#17335c";const t="槍（山）剋 騎（平原）剋 弓（森林）剋 槍，2 人抵 3 人";x.font=`700 ${Math.min(14,14*(VW-12)/x.measureText(t).width)}px ${FONT}`;x.fillText(t,VW/2,Y)}
 }
 let ticking=false;function tick(){if(ticking)return;ticking=true;const f=()=>{draw();if(anim||pop.length)requestAnimationFrame(f);else{ticking=false;draw()}};requestAnimationFrame(f)}
 const later=ms=>new Promise(r=>setTimeout(r,ms));
