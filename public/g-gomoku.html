@@ -380,5 +380,6 @@ if(ONLINE&&(/room=\d{6}/.test(location.hash)||cfg.mode==='n')){cfg.mode='n';save
 $('mode').value=cfg.mode==='2'||cfg.mode==='n'?cfg.mode:'c';$('first').value=cfg.first||(cfg.mode==='w'?'cpu':'me');$('lvl').value=cfg.lvl;layout();
 renderStats();fit();start();if(isNet())netEnter();
 </script>
+<script src="back.js"></script>
 </body>
 </html>
