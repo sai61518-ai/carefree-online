@@ -403,7 +403,8 @@ function onRoom(r){const full=NU.full(),id=r.code+'/'+r.state.seed;
  room()}
 // 試玩連結 #try2、#try3、#try4：自動開房，空位由電腦坐。上一場還沒打完就回到上一場
 let trial=/^#try[2-4]$/.test(location.hash);if(trial)want=location.hash[4];
-const borrow=()=>setTimeout(()=>{if(trial&&NU&&!NU.r&&!NU.line)$('netbox').querySelector('.nnew').click()},50);
+let asked=0; // 連不上最多再試兩次，隔久一點，不要一直敲
+const borrow=()=>{if(asked>2)return;setTimeout(()=>{if(trial&&NU&&!NU.r&&!NU.line){asked++;$('netbox').querySelector('.nnew').click()}},asked?2500*asked:50)};
 function vs(){if(net)return lobby(true);net=true;s=arena(1+Math.floor(Math.random()*1e6),2);s.T.forEach(t=>t.n=Math.floor(t.n));over=paused=false;going=false;fx=[];$('ov').hidden=true;$('menu').hidden=true;$('net').hidden=false;fit();NU.enter();room()}
 function solo(){net=false;round='';skew=null;NU.pause();$('net').hidden=true;$('o2').textContent='再玩一次';start();room();fit()}
 if(window.NetUI&&NetUI.on){NU=NetUI($('netbox'),{game:'gongta',title:'劃線攻塔',page:'g-gongta.html',solo:true,opt:()=>want,optName:r=>r.seats.length+' 人對戰',dot:i=>HUE[who(i+1)-1],out:i=>!!NU?.r?.state.out.includes(i),over:()=>!!NU?.r?.state.over,
