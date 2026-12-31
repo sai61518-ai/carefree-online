@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>倒液體</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="only light">
+<meta name="darkreader-lock">
+<style>
+:root{color-scheme:only light;--ink:#4a2f4f;--go:#c2417c}
+*{box-sizing:border-box;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+body{position:fixed;inset:0;margin:0;touch-action:none;background:#fdeee6;color:var(--ink);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;font-size:16px;line-height:1.4;
+padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+main{max-width:620px;height:100%;margin:0 auto;padding:8px;display:flex;flex-direction:column}
+.row{display:flex;align-items:center;gap:6px;flex:none}
+button{font:inherit;font-weight:700;min-height:44px;border:0;border-radius:10px;padding:0 12px;background:#fff;color:var(--ink);box-shadow:inset 0 0 0 1px #4a2f4f33;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}button:focus-visible{outline:3px solid #2563c9;outline-offset:2px}
+#lv{flex:1;text-align:center;font-weight:700}#prev,#next{width:44px;padding:0;flex:none}
+#info{display:flex;justify-content:space-between;gap:8px;padding:6px 4px 0;font-size:15px;font-variant-numeric:tabular-nums;flex:none}
+#msg{flex:none;min-height:32px;padding:4px;text-align:center;font-size:16px;font-weight:700;color:#a32a63}
+#area{flex:1;min-height:0;position:relative}
+#cv{position:absolute;left:0;top:0;display:block;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#tools{padding-top:6px}#tools button{flex:1;padding:0 4px;min-height:48px}
+#tools .go{background:var(--go);color:#fff;box-shadow:none}
+</style>
+</head>
+<body>
+<main>
+<div class="row"><button type="button" id="prev" aria-label="上一關">◀</button><span id="lv"></span><button type="button" id="re">重來</button><button type="button" id="next" aria-label="下一關">▶</button></div>
+<div id="info"><span id="kind"></span><span id="step"></span><span id="best"></span></div>
+<div id="msg" role="status"></div>
+<div id="area"><canvas id="cv" aria-label="杯子，點一杯再點另一杯就會倒過去"></canvas></div>
+<div class="row" id="tools"><button type="button" id="undo">復原</button><button type="button" id="hint">提示</button><button type="button" id="add">加一杯</button><button type="button" id="on" class="go" hidden>下一關</button></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+/*RULES*/
+// 一杯是一個字串，最左邊是杯底，一個字母是一格液體；空杯是空字串
+function rng(a){return()=>{a=(a+0x6D2B79F5)|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+// 每一關：cap 杯子有幾格、kinds 幾種顏色、empty 幾個空杯
+const GROW=[1,3,8,15,25,40,60,90,130,180],CAPS=[4,3,5,4,6,5,4,7,5,6];
+function rule(l){let kinds=2+GROW.filter(x=>l>=x).length;if(l>10&&l%5===0)kinds-=2; // 每五關輕鬆一下
+ const cap=l<4?3:Math.min(CAPS[l%10],l<10?4:l<20?5:l<40?6:7);return{kinds,cap,empty:cap>5&&kinds>7?3:2}}
+const run=t=>{let n=0;const c=t[t.length-1];while(n<t.length&&t[t.length-1-n]===c)n++;return n};
+const same=t=>run(t)===t.length;
+const full=(t,cap)=>t.length===cap&&same(t);
+const won=(T,cap)=>T.every(t=>!t||full(t,cap));
+const amount=(a,b,cap)=>!a||b.length>=cap||(b&&a[a.length-1]!==b[b.length-1])?0:Math.min(run(a),cap-b.length);
+function pour(T,i,j,cap){const n=amount(T[i],T[j],cap),R=T.slice();R[j]+=T[i].slice(T[i].length-n);R[i]=T[i].slice(0,T[i].length-n);return R}
+// 值得走的步：整杯同色倒進空杯是白走，空杯也只要試一個
+function moves(T,cap){const o=[],e=T.indexOf('');for(let i=0;i<T.length;i++){const a=T[i];if(!a||full(a,cap))continue;const r=run(a);
+ for(let j=0;j<T.length;j++){if(i===j)continue;const b=T[j];if(!b&&(j!==e||r===a.length))continue;const n=amount(a,b,cap);if(!n)continue;
+  o.push([i,j,(n===r?0:20)+(b?0:6)+(b&&same(b)?-3:0)+(r===a.length?-4:0)-n])}}
+ return o.sort((x,y)=>x[2]-y[2])}
+// 找一條能過關的路。回傳步驟；null 代表確定走不通；undefined 代表試太多次放棄
+function solve(T,cap,max){const seen=new Set(),path=[];let left=max;
+ const go=T=>{if(won(T,cap))return 1;const k=T.slice().sort().join();if(seen.has(k))return 0;seen.add(k);if(--left<0)return -1;
+  for(const[i,j]of moves(T,cap)){path.push([i,j]);const r=go(pour(T,i,j,cap));if(r)return r;path.pop()}return 0};
+ const r=go(T);return r===1?path:r?undefined:null}
+// 發一關：打散後先自己解一次，解得開才拿來用
+function deal(l){const{kinds,cap,empty}=rule(l);for(let s=0;;s++){const r=rng(l*7919+s*104729+5),a=[];for(let k=0;k<kinds;k++)for(let i=0;i<cap;i++)a.push(String.fromCharCode(97+k));
+  for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
+  const T=[];for(let k=0;k<kinds;k++)T.push(a.slice(k*cap,k*cap+cap).join(''));if(T.some(same))continue;for(let i=0;i<empty;i++)T.push('');
+  if(solve(T,cap,1500))return T}}
+/*END*/
+
+/* ---------- 存檔與狀態 ---------- */
+const KEY='daoshui-v1';let S={lv:1,best:{},game:null};try{const o=JSON.parse(localStorage.getItem(KEY));if(o)S={...S,...o}}catch(e){}
+let T,cap,hist,steps,extra,sel=-1,tip=null,an=null,fx=[],end=false,shake=null,plan=null;
+const save=()=>{S.game={lv:S.lv,T,hist:hist.slice(-300),steps,extra};try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+function start(keep){const o=S.game;cap=rule(S.lv).cap;sel=-1;tip=an=shake=plan=null;fx=[];
+ if(keep&&o&&o.lv===S.lv&&Array.isArray(o.T)){T=o.T;hist=o.hist||[];steps=o.steps||0;extra=o.extra||0}
+ else{T=deal(S.lv);hist=[];steps=extra=0}
+ end=won(T,cap);say(end?'過關！':S.lv===1&&!steps?'點一杯，再點要倒進去的杯子':'');save();info();fit()}
+const say=t=>$('msg').textContent=t;
+function info(){$('lv').textContent=`第 ${S.lv} 關`;$('kind').textContent=`${rule(S.lv).kinds} 色，一杯 ${cap} 格`;$('step').textContent=`${steps} 步`;const b=S.best[S.lv];$('best').textContent=b?`最少 ${b} 步`:'';
+ $('prev').disabled=S.lv<2;$('undo').disabled=!hist.length;$('add').disabled=extra>0;for(const i of['undo','hint','add'])$(i).hidden=end;$('on').hidden=!end}
+function check(){if(won(T,cap)){end=true;const b=S.best[S.lv];if(!extra&&(!b||steps<b))S.best[S.lv]=steps;say(extra||!b||steps>=b?`過關！用了 ${steps} 步`:`過關！${steps} 步，新紀錄`);[523,659,784,1047].forEach((f,i)=>setTimeout(()=>beep(f,.25),i*110))}
+ else if(!moves(T,cap).length)say(extra?'沒有能倒的了，按「復原」退回去':'沒有能倒的了，按「復原」或「加一杯」')}
+function tap(i){if(end)return;if(an)land();if(i<0){sel=-1;loop();return}
+ if(sel<0){if(!T[i])return;if(full(T[i],cap)){say('這杯已經完成了');return}sel=i;say('');beep(420,.05);loop();return}
+ if(sel===i){sel=-1;loop();return}
+ const a=sel,n=amount(T[a],T[i],cap);
+ if(!n){if(T[i]&&!full(T[i],cap))sel=i;else{shake={i,t:performance.now()};sel=-1}say(T[i].length>=cap?'那杯滿了':'顏色不一樣，不能倒');beep(180,.08);loop();return}
+ hist.push([a,i,n]);plan=plan&&plan[0][0]===a&&plan[0][1]===i&&plan.length>1?plan.slice(1):null;const old=T;T=pour(T,a,i,cap);steps++;sel=-1;tip=null;say('');
+ an={a,b:i,n,c:old[a][old[a].length-1],A:old[a],B:old[i],t:performance.now(),win:full(T[i],cap),told:0};check1();loop()}
+// 紀錄先存好，動畫只是看的；沒播完就關掉也不會掉步
+function check1(){save();info()}
+function land(){const o=an;an=null;if(o.win){fx.push({i:o.b,t:performance.now(),c:o.c});beep(880,.2)}check();save();info()}
+$('undo').onclick=()=>{if(an)land();if(end||!hist.length)return;plan=null;const[a,b,n]=hist.pop();T=T.slice();T[a]+=T[b].slice(T[b].length-n);T[b]=T[b].slice(0,T[b].length-n);steps--;sel=-1;tip=null;say('');check1();loop()};
+$('add').onclick=()=>{if(an)land();if(end||extra)return;extra=1;plan=null;T=[...T,''];tip=null;sel=-1;say('多一個空杯，這次不算最少步數');check1();fit()};
+$('hint').onclick=()=>{if(an)land();if(end)return;sel=-1;
+ const p=plan||solve(T,cap,60000);plan=p||null; // 照著提示走就沿用同一條路，不會繞圈
+ if(p&&p.length){tip=p[0];say('把亮的這杯，倒進箭頭指的那杯')}else say(p===null?'這樣走不通了，先按「復原」退幾步':'一時找不到路，先按「復原」退幾步');loop()};
+$('re').onclick=()=>start();const go=l=>{S.lv=Math.max(1,Math.min(9999,l));start()};
+$('prev').onclick=()=>go(S.lv-1);$('next').onclick=$('on').onclick=()=>go(S.lv+1);
+
+/* ---------- 畫面（全部畫在畫布上，深色模式不會改到顏色） ---------- */
+const cv=$('cv'),x=cv.getContext('2d'),DPR=Math.min(3,devicePixelRatio||1),HEAD=.55; // 杯口留半格多不裝
+const COL={a:'#ea3546',b:'#2b63dd',c:'#ffd021',d:'#25a55a',e:'#ff8a1f',f:'#8a45d6',g:'#62cdf5',h:'#ff8fc4',i:'#8d5a33',j:'#b4e04a',k:'#66717f',l:'#0b8f94'};
+// 每種顏色再配一個圖案，不用只靠顏色分辨
+const star=(p,s,n,q)=>{for(let i=0;i<n*2;i++){const a=-Math.PI/2+i*Math.PI/n,r=i%2?s*q:s;p.lineTo(Math.cos(a)*r,Math.sin(a)*r)}p.closePath()},dots=(p,s,n,d,r,o=0)=>{for(let i=0;i<n;i++){const a=o-Math.PI/2+i*2*Math.PI/n;p.moveTo(Math.cos(a)*s*d+s*r,Math.sin(a)*s*d);p.arc(Math.cos(a)*s*d,Math.sin(a)*s*d,s*r,0,7)}};
+const MARK={a:(p,s)=>{p.moveTo(0,s*.85);p.bezierCurveTo(-s*1.7,-s*.2,-s*.7,-s*1.3,0,-s*.4);p.bezierCurveTo(s*.7,-s*1.3,s*1.7,-s*.2,0,s*.85)},
+ b:(p,s)=>{p.moveTo(0,-s);p.bezierCurveTo(s*1.3,s*.4,s*.6,s,0,s);p.bezierCurveTo(-s*.6,s,-s*1.3,s*.4,0,-s)},
+ c:(p,s)=>star(p,s,5,.45),d:(p,s)=>dots(p,s,4,.5,.42,Math.PI/4),e:(p,s)=>p.arc(0,0,s*.75,0,7),
+ f:(p,s)=>{p.moveTo(0,-s);p.lineTo(s*.75,0);p.lineTo(0,s);p.lineTo(-s*.75,0);p.closePath()},
+ g:(p,s)=>{p.arc(-s*.45,s*.2,s*.45,0,7);p.moveTo(s*.6,-s*.1);p.arc(s*.1,-s*.1,s*.55,0,7);p.moveTo(s*.95,s*.25);p.arc(s*.55,s*.25,s*.4,0,7)},
+ h:(p,s)=>dots(p,s,5,.55,.36),i:(p,s)=>{p.moveTo(0,-s*.85);p.lineTo(s*.9,s*.7);p.lineTo(-s*.9,s*.7);p.closePath()},
+ j:(p,s)=>{p.moveTo(-s*.8,s*.8);p.quadraticCurveTo(-s,-s*.8,s*.8,-s*.8);p.quadraticCurveTo(s,s*.8,-s*.8,s*.8)},
+ k:(p,s)=>p.rect(-s*.65,-s*.65,s*1.3,s*1.3),l:(p,s)=>{const w=s*.3;p.rect(-w,-s*.9,w*2,s*1.8);p.rect(-s*.9,-w,s*.9-w,w*2);p.rect(w,-w,s*.9-w,w*2)}};
+let W=0,H=0,w=40,u=30,P=[];
+// 找出杯子最大的排法（一到三排）
+function fit(){const a=$('area');W=a.clientWidth;H=a.clientHeight;if(!W||!H||!T)return;cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);cv.style.width=W+'px';cv.style.height=H+'px';
+ let best=null;for(let r=1;r<=3;r++){const per=Math.ceil(T.length/r),cw=Math.min(58,W/(per*1.28+.1)),ch=Math.min((H-26)/r/(cap+HEAD+1.15),cw*.95);if(ch<=0)continue;const z=Math.min(cw,ch*1.6);if(!best||z*ch>best.z)best={z:z*ch,r,per,w:z,u:ch}}
+ w=best.w;u=best.u;P=[];const h=(cap+HEAD)*u,gapY=u*1.15,all=best.r*h+(best.r-1)*gapY,y0=Math.max(u*.9,(H-all)/2+u*.3);let i=0;
+ for(let r=0;r<best.r;r++){const n=Math.ceil((T.length-i)/(best.r-r)),step=Math.min(w*1.55,W/n),x0=(W-step*(n-1))/2;for(let k=0;k<n;k++,i++)P.push([x0+k*step-w/2,y0+r*(h+gapY)])}
+ draw()}
+function glass(p,h){const r=w*.42;p.moveTo(0,0);p.lineTo(0,h-r);p.quadraticCurveTo(0,h,r,h);p.lineTo(w-r,h);p.quadraticCurveTo(w,h,w,h-r);p.lineTo(w,0)}
+// 傾斜的杯子裡，水面仍要是平的：給水量，找出水面高度
+function surface(q,V){let lo=Math.min(...q.map(p=>p[1])),hi=Math.max(...q.map(p=>p[1]));const area=Y=>{let s=0,o=[];for(let i=0;i<4;i++){const a=q[i],b=q[(i+1)%4];if(a[1]>=Y)o.push(a);if(a[1]>=Y!==b[1]>=Y){const t=(Y-a[1])/(b[1]-a[1]);o.push([a[0]+(b[0]-a[0])*t,Y])}}for(let i=0;i<o.length;i++){const a=o[i],b=o[(i+1)%o.length];s+=a[0]*b[1]-b[0]*a[1]}return Math.abs(s)/2};
+ for(let k=0;k<22;k++){const m=(lo+hi)/2;area(m)>V?lo=m:hi=m}return lo}
+// 倒到剩 v 格時，杯子要斜到幾度，水才剛好碰到杯口
+function tilt(v){const h=(cap+HEAD)*u,V=v*u*w;return Math.min(1.5,V>=w*h/2?Math.atan(2*(w*h-V)/(w*w)):V>1?Math.atan(h*h/(2*V)):1.5)}
+const bands=t=>{const o=[];for(const c of t)o.length&&o[o.length-1][0]===c?o[o.length-1][1]++:o.push([c,1]);return o};
+// 畫一杯：lip 是傾斜時的轉軸（杯口左角或右角）
+function cup(px,py,B,o={}){const h=(cap+HEAD)*u,a=o.a||0,L=o.dir===1?w:0;x.save();x.translate(px+L,py);x.rotate(a);x.translate(-L,0);
+ const g=new Path2D();glass(g,h);
+ x.fillStyle='#ffffffb0';x.fill(g);x.save();x.clip(g);
+ // 轉回水平座標畫水
+ x.translate(L,0);x.rotate(-a);const cs=Math.cos(a),sn=Math.sin(a),q=[[0,0],[w,0],[w,h],[0,h]].map(([X,Y])=>[(X-L)*cs-Y*sn,(X-L)*sn+Y*cs]);let sum=0,low=q.reduce((m,p)=>Math.max(m,p[1]),-1e9)+2;const R=w+h+9,lab=[];
+ for(const[c,n]of B){if(n<=0)continue;sum+=n;const y=a?surface(q,sum*u*w):h-sum*u;x.fillStyle=COL[c];x.fillRect(-R,y,R*2,low-y);lab.push([c,(y+low)/2,low-y,y]);low=y}
+ if(lab.length){x.fillStyle='#ffffff66';x.fillRect(-R,low,R*2,Math.max(2,u*.09))}
+ if(!a)for(const[c,y,H]of lab){if(H<u*.5)continue;const p=new Path2D();MARK[c](p,Math.min(u,w)*.25);x.save();x.translate(w/2-L,y);x.fillStyle='#ffffffd9';x.fill(p);x.restore()}
+ x.restore();
+ // 右側刻度：看得出一杯幾格
+ x.strokeStyle='#4a2f4f8c';x.lineWidth=1.5;x.beginPath();for(let i=1;i<=cap;i++){x.moveTo(w*.8,h-i*u);x.lineTo(w,h-i*u)}x.stroke();
+ // 玻璃的亮邊與外框
+ x.fillStyle='#ffffff59';x.beginPath();x.roundRect(w*.13,u*.35,w*.1,h-u*.35-w*.45,w*.05);x.fill();
+ x.lineJoin=x.lineCap='round';x.lineWidth=o.hot?4.5:2.5;x.strokeStyle=o.hot?'#c2417c':'#7d6a8c';x.stroke(g);x.lineWidth=o.hot?5:4;x.beginPath();x.moveTo(-2.5,0);x.lineTo(2.5,0);x.moveTo(w-2.5,0);x.lineTo(w+2.5,0);x.stroke();
+ if(o.cork){const k=o.cork,y=-u*.28-(1-k)*u;x.globalAlpha=k;x.fillStyle='#c98f58';x.beginPath();x.roundRect(w*.1,y,w*.8,u*.62,4);x.fill();x.fillStyle='#dfae7c';x.beginPath();x.roundRect(w*.02,y-u*.12,w*.96,u*.3,4);x.fill();x.globalAlpha=1}
+ x.restore()}
+const ease=t=>t<.5?2*t*t:1-(2-2*t)**2/2,GO=380,PER=260,BACK=340;
+function draw(){if(!W||!T)return;const t=performance.now();x.setTransform(DPR,0,0,DPR,0,0);x.fillStyle='#fdeee6';x.fillRect(0,0,W,H);
+ let k=0,D=0,e=0;if(an){D=PER*an.n;e=t-an.t;k=Math.max(0,Math.min(1,(e-GO)/D))}
+ for(let i=0;i<T.length;i++){if(an&&i===an.a)continue;let[px,py]=P[i],B=bands(T[i]);const o={};
+  if(an&&i===an.b){B=bands(an.B);if(k)B.length?B[B.length-1][1]+=an.n*k:B.push([an.c,an.n*k])}
+  else if(full(T[i],cap)){const f=fx.find(f=>f.i===i);o.cork=f?Math.min(1,(t-f.t)/220):1}
+  if(i===sel){py-=u*.4;o.hot=1}
+  if(shake&&shake.i===i)px+=Math.sin((t-shake.t)/28)*5*(1-(t-shake.t)/320);
+  if(tip&&i===tip[0]){py-=u*.2+Math.sin(t/240)*u*.12;o.hot=1}
+  cup(px,py,B,o);
+  if(tip&&i===tip[1]){const y=py-u*.45+Math.sin(t/240)*u*.12,s=Math.min(w*.32,u*.5);x.fillStyle='#c2417c';x.beginPath();x.moveTo(px+w/2,y+s*.6);x.lineTo(px+w/2-s,y-s*.6);x.lineTo(px+w/2+s,y-s*.6);x.closePath();x.fill()}}
+ if(an){const[hx,hy]=P[an.a],[bx,by]=P[an.b],dir=bx+w/2>W/2?1:-1,L=dir===1?w:0,tx=bx+w/2-L,ty=by-w*.62,n=an.A.length,v=n-an.n*k;
+  let q=e<GO?ease(e/GO):e<GO+D?1:1-ease(Math.min(1,(e-GO-D)/BACK)),ang=tilt(v)*q;const B=bands(an.A);B[B.length-1][1]-=an.n*k;
+  const px=hx+(tx-hx)*q,py=hy-u*.4*(1-q)*(e<GO?1:0)+(ty-hy)*q;
+  // 水柱：從杯口落到下面那杯的水面
+  if(k>0&&k<1){const h=(cap+HEAD)*u,s=by+h-(an.B.length+an.n*k)*u,z=w*.15*Math.min(1,k*6,(1-k)*6+.25);x.fillStyle=COL[an.c];x.fillRect(bx+w/2-z/2,ty-1,z,s-ty+3)}
+  cup(px,py,B,{a:ang*dir,dir,hot:1})}
+ for(const f of fx){const p=(t-f.t)/700;if(p>1)continue;const[px,py]=P[f.i];x.globalAlpha=1-p;x.fillStyle=COL[f.c];for(let i=0;i<10;i++){const a=i*Math.PI/5,r=w*(.4+p);const s=new Path2D();star(s,u*.2,4,.4);x.save();x.translate(px+w/2+Math.cos(a)*r,py+Math.sin(a)*r*.8);x.fill(s);x.restore()}x.globalAlpha=1}}
+let running=false;
+function loop(){if(running)return;running=true;const f=()=>{const t=performance.now();if(an){const m=Math.floor((t-an.t-GO)/130);if(m>=an.told&&m*130<PER*an.n){an.told=m+1;beep(300+an.B.length*35+m*22,.07)}if(t-an.t>=GO+PER*an.n+BACK)land()}
+  if(shake&&t-shake.t>320)shake=null;fx=fx.filter(f=>t-f.t<700);draw();if(an||fx.length||shake||tip)requestAnimationFrame(f);else running=false};requestAnimationFrame(f)}
+
+/* ---------- 手指操作 ---------- */
+cv.onpointerdown=e=>{if(!e.isPrimary)return;e.preventDefault();const r=cv.getBoundingClientRect(),X=e.clientX-r.left,Y=e.clientY-r.top,h=(cap+HEAD)*u;let b=-1,bd=1e9;
+ P.forEach(([px,py],i)=>{if(i>=T.length)return;const dx=Math.abs(X-px-w/2),dy=Math.max(0,py-u*.8-Y,Y-py-h-u*.3);if(dx<w*.85&&!dy&&dx<bd){bd=dx;b=i}});tap(b)};
+for(const t of['touchstart','touchend'])cv.addEventListener(t,e=>e.preventDefault(),{passive:false});
+document.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
+let AC;function beep(f,d){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();const o=AC.createOscillator(),v=AC.createGain(),t=AC.currentTime;o.type='triangle';o.frequency.value=f;v.gain.setValueAtTime(.05,t);v.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(v);v.connect(AC.destination);o.start(t);o.stop(t+d+.02)}catch(e){}}
+new ResizeObserver(fit).observe($('area'));start(true);
+</script>
+</body>
+</html>

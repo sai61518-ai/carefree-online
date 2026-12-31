@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>麻將消消樂</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="only light">
+<meta name="darkreader-lock">
+<style>
+:root{color-scheme:only light;--ink:#123d2c;--go:#c4331f}
+*{box-sizing:border-box;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+body{margin:0;background:#d9f2e3;color:var(--ink);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;font-size:16px;line-height:1.4;
+padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+body{position:fixed;inset:0;touch-action:none}
+main{max-width:520px;height:100%;margin:0 auto;padding:8px;display:flex;flex-direction:column}
+#area{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+.row{display:flex;align-items:center;gap:6px}
+button,select{font:inherit;font-weight:700;min-height:44px;border:0;border-radius:10px;padding:0 10px;background:#fff;color:var(--ink);box-shadow:inset 0 0 0 1px #123d2c33;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,select:focus-visible{outline:3px solid #2563c9;outline-offset:2px}
+#lv{flex:1;text-align:center;font-weight:700;white-space:nowrap}
+#prev,#next{width:44px;padding:0;flex:none}
+#info{display:flex;justify-content:space-between;gap:8px;padding:6px 4px;font-size:15px;min-height:33px;font-variant-numeric:tabular-nums}
+#wrap{position:relative;flex:none}
+#cv{display:block;margin:0 auto;border-radius:12px;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#ov{position:absolute;inset:0;border-radius:12px;background:#0b3a28e0;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:16px}
+#ov b{font-size:28px}
+.act{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:6px}
+.act .go,#ov .go{background:var(--go);color:#fff;box-shadow:none}
+#say{min-height:24px;margin:6px 4px 0;font-size:15px;text-align:center}
+</style>
+</head>
+<body>
+<main>
+<div class="row"><select id="size" aria-label="難度"><option value="0">簡單</option><option value="1">普通</option><option value="2">困難</option></select><button type="button" id="prev" aria-label="上一關">◀</button><span id="lv"></span><button type="button" id="next" aria-label="下一關">▶</button></div>
+<div id="info"><span id="left"></span><span id="best"></span><span id="time"></span></div>
+<div id="area"><div id="wrap"><canvas id="cv" aria-label="麻將牌面"></canvas><div id="ov" hidden><b>過關！</b><span id="ot"></span><button type="button" class="go" id="on">下一關</button></div></div></div>
+<p id="say" role="status"></p>
+<div class="act"><button type="button" id="undo">復原</button><button type="button" id="hint" class="go">提示</button><button type="button" id="mix">洗牌</button><button type="button" id="re">重來</button></div>
+</main>
+<script>
+
+const $=id=>document.getElementById(id);
+/* ---------- 牌堆形狀：每一層由下往上，數字是那一排放幾張，置中 ---------- */
+const SHAPES=[
+ [[[6,6,6,6,6,6],[4,4,4]],[[2,4,6,6,6,4,2],[2,4,4,4,2],[2]],[[6,4,6,6,4,6],[4,2,2,4],[2,2]]],
+ [[[8,8,8,8,8,8,8],[6,6,6,6],[2,2]],[[2,4,6,8,8,8,6,4,2],[2,4,6,6,6,4,2],[2,4,2]],[[8,6,8,8,8,6,8],[6,4,4,4,6],[4,2,4]]],
+ [[[8,8,8,8,8,8,8,8,8],[6,6,6,6,6,6],[4,4],[2,2]],[[4,6,8,8,8,8,8,6,4],[4,6,6,6,6,6,4],[2,4,4,4,2],[2,2]],[[8,8,6,8,8,8,6,8,8],[6,6,4,6,4,6,6],[4,2,2,2,4],[2]]]];
+// 位置用半格當單位：x、y、第幾層 z
+function layout(size,l){const sh=SHAPES[size][(l-1)%3],w=Math.max(...sh[0]),h=sh[0].length,at=[];sh.forEach((rows,z)=>rows.forEach((n,r)=>{for(let c=0;c<n;c++)at.push({x:w-n+c*2,y:h-rows.length+r*2,z})}));
+ for(const p of at){p.up=[];p.le=[];p.ri=[];at.forEach((q,j)=>{if(q.z>p.z&&Math.abs(q.x-p.x)<2&&Math.abs(q.y-p.y)<2)p.up.push(j);if(q.z===p.z&&Math.abs(q.y-p.y)<2){if(q.x===p.x-2)p.le.push(j);if(q.x===p.x+2)p.ri.push(j)}})}return{w,h,at,top:sh.length}}
+const free=(L,b,i)=>!!b[i]&&!L.at[i].up.some(j=>b[j])&&(!L.at[i].le.some(j=>b[j])||!L.at[i].ri.some(j=>b[j]));
+function findPair(L,b){const m=new Map();for(let i=b.length-1;i>=0;i--)if(free(L,b,i)){if(m.has(b[i]))return[m.get(b[i]),i];m.set(b[i],i)}return null}
+function rng(a){return()=>{a=(a+0x6D2B79F5)|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const mixer=r=>a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+// 發牌：先照規則把空白牌一對一對拿光，拿掉的順序配上同一種牌，所以一定消得完
+function lay(L,full,kinds,r){const mix=mixer(r);for(let t=0;t<400;t++){const left=full.slice(),b=full.map(()=>0),bag=mix(kinds.slice()),sol=[];
+  for(const k of bag){const f=[];for(let i=0;i<left.length;i++)if(free(L,left,i))f.push(i);if(f.length<2)break;mix(f);b[f[0]]=b[f[1]]=k;left[f[0]]=left[f[1]]=0;sol.push([f[0],f[1]])}
+  if(sol.length===bag.length)return{b,sol}}return null}
+function deal(size,l){const L=layout(size,l),r=rng(size*1000003+l*7919),n=L.at.length/2,ks=mixer(r)([...Array(34).keys()].map(k=>k+1)),kinds=[];for(let i=0;kinds.length<n;i++){kinds.push(ks[i%34]);if(kinds.length<n)kinds.push(ks[i%34])}
+ return{L,...lay(L,L.at.map(()=>1),kinds,r)}}
+
+/* ---------- 存檔與狀態 ---------- */
+const KEY='majiang2-v1';let S={size:0,lv:[1,1,1],best:{},game:null};
+try{const o=JSON.parse(localStorage.getItem(KEY));if(o)S={...S,...o}}catch(e){}
+let L,b,past,secs,mixes,tips,won=false,sel=-1,tip=null,fx=[],shake=null,cw=30,ch=36;
+const save=()=>{S.game=won?null:{size:S.size,lv:S.lv[S.size],b,past,secs,mixes,tips};try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+function start(keep){const g=S.game,l=S.lv[S.size];L=layout(S.size,l);
+ if(keep&&g&&g.size===S.size&&g.lv===l&&Array.isArray(g.b)&&g.b.length===L.at.length)({b,past,secs,mixes,tips}=g);
+ else{b=deal(S.size,l).b;past=[];secs=mixes=tips=0}
+ won=false;clear();fx=[];$('ov').hidden=true;$('size').value=S.size;say(past.length?'接著上次繼續':'');fit();save();info()}
+const clear=()=>{sel=-1;tip=null};
+const say=t=>{$('say').textContent=t};
+const mmss=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+function info(){const l=S.lv[S.size],k=S.size+'-'+l;$('lv').textContent=`第 ${l} 關`;$('left').textContent=`剩 ${b.filter(Boolean).length} 張`;$('best').textContent=S.best[k]?`最佳 ${mmss(S.best[k])}`:'';$('time').textContent=mmss(secs);$('prev').disabled=l<2;$('undo').disabled=!past.length}
+setInterval(()=>{if(won||document.hidden)return;secs++;$('time').textContent=mmss(secs);if(secs%5===0)save()},1000);
+
+/* ---------- 動作 ---------- */
+function take(i,j){past.push(b);fx.push({t:performance.now(),a:[[i,b[i]],[j,b[j]]]});b=b.slice();b[i]=b[j]=0;clear();beep(660);say('');
+ if(b.every(v=>!v)){won=true;const k=S.size+'-'+S.lv[S.size],o=S.best[k],best=!o||secs<o;if(best)S.best[k]=Math.max(1,secs);$('ot').textContent=`用時 ${mmss(secs)}${best&&o?'，新紀錄！':''}　提示 ${tips} 次　洗牌 ${mixes} 次`;setTimeout(()=>{$('ov').hidden=false;beep(880)},350)}
+ else if(!findPair(L,b))say('沒有可以消的牌了，按「復原」或「洗牌」');
+ save();info();draw()}
+function tap(i){tip=null;if(i<0||i===sel){clear();return draw()}
+ if(!free(L,b,i)){say(L.at[i].up.some(j=>b[j])?'這張上面還壓著牌':'這張左右兩邊都被擋住了');shake={i,t:performance.now()};beep(160);return draw()}
+ say('');if(sel>=0&&b[sel]===b[i])return take(sel,i);sel=i;beep(300);draw()}
+$('undo').onclick=()=>{if(!past.length)return;b=past.pop();won=false;$('ov').hidden=true;clear();say('');save();info();draw()};
+$('hint').onclick=()=>{if(won)return;clear();const m=findPair(L,b);if(!m)return say('沒有可以消的牌了，按「復原」或「洗牌」');tips++;tip=m;say('亮框的兩張一樣');draw()};
+$('mix').onclick=()=>{if(won)return;const v=b.filter(Boolean).sort((a,c)=>a-c),ks=v.filter((_,i)=>i%2===0),r=lay(L,b.map(k=>k?1:0),ks,Math.random);if(!r)return say('剩下的牌疊住了，洗牌也沒用，請按「復原」');past.push(b);b=r.b;mixes++;clear();say('已洗牌');save();info();draw()};
+let sure=0;$('re').onclick=()=>{if(!won&&past.length&&Date.now()-sure>4000){sure=Date.now();return say('再按一次「重來」，這一關從頭開始')}sure=0;S.game=null;start()};
+const go=l=>{S.lv[S.size]=Math.max(1,Math.min(99999,l));S.game=null;start()};
+$('prev').onclick=()=>go(S.lv[S.size]-1);$('next').onclick=$('on').onclick=()=>go(S.lv[S.size]+1);
+$('size').onchange=e=>{S.size=+e.target.value;S.game=null;start()};
+
+/* ---------- 牌面 ---------- */
+const NUM='一二三四五六七八九',FONT='"PingFang TC","Noto Sans TC","Noto Sans CJK TC","Microsoft JhengHei",sans-serif';
+const DPR=Math.min(3,devicePixelRatio||1),art=new Map(),R='#c4281c',G='#0b7a45',B='#1d4fa0';
+const PIN=[[[2,3]],[[2,1.2],[2,4.8]],[[1,1],[2,3],[3,5]],[[1,1.4],[3,1.4],[1,4.6],[3,4.6]],[[1,1.2],[3,1.2],[2,3],[1,4.8],[3,4.8]],[[1,1],[3,1],[1,3],[3,3],[1,5],[3,5]],[[.8,.7],[2,1.300],[3.200,1.900],[1.200,3.500],[2.800,3.500],[1.200,5.200],[2.800,5.200]],[[1.200,.8],[2.800,.8],[1.200,2.300],[2.800,2.300],[1.200,3.700],[2.800,3.700],[1.200,5.200],[2.800,5.200]],[[.8,1],[2,1],[3.200,1],[.8,3],[2,3],[3.200,3],[.8,5],[2,5],[3.200,5]]];
+const SOU=[null,[[2,1.500],[2,4.500]],[[2,1.500],[1,4.500],[3,4.500]],[[1,1.500],[3,1.500],[1,4.500],[3,4.500]],[[.9,1.500],[3.100,1.500],[2,3],[.9,4.500],[3.100,4.500]],[[.8,1.500],[2,1.500],[3.200,1.500],[.8,4.500],[2,4.500],[3.200,4.500]],[[2,.9],[.8,3],[2,3],[3.200,3],[.8,5.100],[2,5.100],[3.200,5.100]],[[.7,1.500],[1.570,1.500],[2.430,1.500],[3.300,1.500],[.7,4.500],[1.570,4.500],[2.430,4.500],[3.300,4.500]],[[.8,.9],[2,.9],[3.200,.9],[.8,3],[2,3],[3.200,3],[.8,5.100],[2,5.100],[3.200,5.100]]];
+const rr=(x,a,c,ww,hh,q)=>{x.beginPath();x.moveTo(a+q,c);x.arcTo(a+ww,c,a+ww,c+hh,q);x.arcTo(a+ww,c+hh,a,c+hh,q);x.arcTo(a,c+hh,a,c,q);x.arcTo(a,c,a+ww,c,q);x.closePath()};
+// 每種牌先畫好一張，之後直接貼上
+function tile(k){const key=k+'/'+cw+'/'+ch;if(art.has(key))return art.get(key);const c=document.createElement('canvas');c.width=Math.ceil(cw*DPR);c.height=Math.ceil(ch*DPR);const x=c.getContext('2d');x.scale(DPR,DPR);
+ const q=Math.min(6,cw*.16),e=Math.max(3,ch*.09);rr(x,.75,.75,cw-1.5,ch-1.5,q);x.fillStyle='#0f8a55';x.fill();rr(x,.75,.75,cw-1.5,ch-1.5-e*.45,q);x.fillStyle='#d8cdb2';x.fill();rr(x,.75,.75,cw-1.5,ch-1.5-e,q);x.fillStyle='#fffdf4';x.fill();
+ const W=cw-1.5,H=ch-1.5-e,mx=.75+W/2,my=.75+H/2;x.textAlign='center';x.textBaseline='middle';
+ const txt=(t,cx,cy,s,col)=>{x.fillStyle=col;x.font=`900 ${s}px ${FONT}`;x.fillText(t,cx,cy)};
+ const px=v=>.75+W*(.1+.8*v/4),py=v=>.75+H*(.08+.84*v/6);
+ if(k<=9){const s=Math.min(W*.56,H*.46);txt(NUM[k-1],mx,.75+H*.28,s,'#17324f');txt('萬',mx,.75+H*.73,s,R)}
+ else if(k<=18){const n=k-9,r=n===1?Math.min(W,H)*.34:Math.min(W*.8/4*(n>6?.62:.8),H*.84/6*(n===2?1.4:n===8?.7:.88));PIN[n-1].forEach(([a,d],i)=>{const col=n===1?R:[B,G,R][n===5&&i===2?2:n===3?i:n===7?(i<3?1:2):n===6?(i<2?1:2):n===9?Math.floor(i/3):i%2];x.fillStyle=col;x.beginPath();x.arc(px(a),py(d),r,0,7);x.fill();x.fillStyle='#fffdf4';x.beginPath();x.arc(px(a),py(d),r*.62,0,7);x.fill();x.fillStyle=n===1?G:col;x.beginPath();x.arc(px(a),py(d),r*.34,0,7);x.fill()})}
+ else if(k===19){ // 一條是鳥
+  const u=Math.min(W,H*.8)/40;x.save();x.translate(mx,my);x.scale(u,u);x.lineCap='round';x.lineWidth=4;for(const[a,d,col]of[[-13,15,G],[-6,18,R],[1,18,B]]){x.strokeStyle=col;x.beginPath();x.moveTo(1,2);x.quadraticCurveTo(a*.4,10,a,d);x.stroke()}x.fillStyle=G;x.beginPath();x.ellipse(3,0,9,7,-.6,0,7);x.fill();x.beginPath();x.arc(10,-10,5.500,0,7);x.fill();x.fillStyle=R;x.beginPath();x.moveTo(14.500,-12);x.lineTo(20,-9.500);x.lineTo(14.500,-7.500);x.fill();x.beginPath();x.arc(8,-16.500,2.400,0,7);x.fill();x.fillStyle='#fff';x.beginPath();x.arc(11,-11,1.700,0,7);x.fill();x.restore()}
+ else if(k<=27){const n=k-18,three=n>6&&n!==8,L=H*.84/6*(three?1.7:2.4),t=Math.min(W*.8/4*(n===8?.6:.72),7);SOU[n-1].forEach(([a,d],i)=>{const col=(n===5&&i===2)||(n===7&&i===0)||(n===9&&i%3===1)?R:n===2||n===3?(i?G:B):n===6?(i<3?G:B):G;const X=px(a),Y=py(d);x.fillStyle=col;rr(x,X-t/2,Y-L/2,t,L,t/2);x.fill();x.fillStyle='#fffdf4';x.fillRect(X-t*.5,Y-.6,t,1.200)})}
+ else if(k===34){x.strokeStyle=B;x.lineWidth=Math.max(1.5,W*.07);rr(x,.75+W*.2,.75+H*.17,W*.6,H*.66,2);x.stroke()}
+ else txt('東南西北中發'[k-28],mx,my+H*.02,Math.min(W*.78,H*.7),k===32?R:k===33?G:'#17324f');
+ art.set(key,c);return c}
+
+/* ---------- 畫面 ---------- */
+const PAD=8;let UX=3,UY=5; // 每高一層往左上移幾點，看起來才有高度
+function fit(){const W=$('area').clientWidth,room=$('area').clientHeight,e=(L.top-1);cw=Math.min(60,(W-PAD*2-e*UX)/L.w,(room-PAD*2-e*UY)/L.h/1.02);ch=Math.max(cw*1.02,Math.min(cw*1.3,(room-PAD*2-e*UY)/L.h));
+ art.clear();const c=$('cv'),X=cw*L.w+PAD*2+e*UX,Y=ch*L.h+PAD*2+e*UY;c.width=Math.round(X*DPR);c.height=Math.round(Y*DPR);c.style.width=X+'px';c.style.height=Y+'px';$('wrap').style.width=X+'px';draw()}
+const at=i=>{const p=L.at[i],e=L.top-1;return[PAD+e*UX+p.x*cw/2-p.z*UX,PAD+e*UY+p.y*ch/2-p.z*UY]};
+function draw(){const c=$('cv'),x=c.getContext('2d'),now=performance.now();x.setTransform(DPR,0,0,DPR,0,0);x.fillStyle='#1b7f57';x.fillRect(0,0,c.width/DPR,c.height/DPR);let more=false;
+ const ring=(a,d,col)=>{x.lineWidth=3;x.strokeStyle=col;rr(x,a+2,d+2,cw-4,ch-4,5);x.stroke()};
+ for(let i=0;i<b.length;i++)if(b[i]){let[a,d]=at(i);if(shake&&shake.i===i){const p=(now-shake.t)/260;if(p<1){a+=Math.sin(p*18)*3*(1-p);more=true}else shake=null}
+  if(L.at[i].z){x.fillStyle='#0004';rr(x,a+2,d+3,cw,ch,5);x.fill()}
+  x.drawImage(tile(b[i]),a,d,cw,ch);
+  if(!free(L,b,i)){x.fillStyle='#12302680';rr(x,a+.75,d+.75,cw-1.5,ch-1.5,Math.min(6,cw*.16));x.fill()}
+  if(i===sel)ring(a,d,'#ff7a00');if(tip&&tip.includes(i))ring(a,d,'#e01b5c')}
+ fx=fx.filter(f=>now-f.t<260);for(const f of fx){const p=(now-f.t)/260;more=true;for(const[i,k]of f.a){const[a,d]=at(i),z=1+p*.35;x.globalAlpha=1-p;x.drawImage(tile(k),a-cw*(z-1)/2,d-ch*(z-1)/2,cw*z,ch*z)}x.globalAlpha=1}
+ if(more)requestAnimationFrame(draw)}
+
+/* ---------- 手指操作 ---------- */
+const cv=$('cv');
+const hit=e=>{const r=cv.getBoundingClientRect(),X=e.clientX-r.left,Y=e.clientY-r.top;for(let i=b.length-1;i>=0;i--)if(b[i]){const[a,d]=at(i);if(X>=a&&X<a+cw&&Y>=d&&Y<d+ch)return i}return-1};
+cv.onpointerdown=e=>{if(won||!e.isPrimary)return;e.preventDefault();tap(hit(e))};
+for(const t of['touchstart','touchend'])cv.addEventListener(t,e=>e.preventDefault(),{passive:false});
+// 整個畫面固定，手指怎麼滑都不會跟著捲動
+document.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
+$('ov').addEventListener('touchend',e=>{if(e.target===$('ov'))e.preventDefault()},{passive:false});
+let AC;function beep(f){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();const o=AC.createOscillator(),v=AC.createGain(),t=AC.currentTime;o.type='triangle';o.frequency.value=f;v.gain.setValueAtTime(.05,t);v.gain.exponentialRampToValueAtTime(.001,t+.12);o.connect(v);v.connect(AC.destination);o.start(t);o.stop(t+.14)}catch(e){}}
+addEventListener('resize',fit);document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
+start(true);
+</script>
+</body>
+</html>
