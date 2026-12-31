@@ -91,9 +91,9 @@ export class Room extends DurableObject {
       this.game.act(r.state, o, { a: "away" });
       await this.save(); return this.all();
     }
-    // 開房間的人用電腦補滿空位，至少要有兩位真人
+    // 開房間的人用電腦補滿空位，至少要有兩位真人（solo 的遊戲一位就行）
     if (m.t === "fill") {
-      if (!this.game.bot || r.seats.every(Boolean) || r.seats.findIndex(Boolean) !== seat || r.seats.filter(Boolean).length < 2) return this.tell(ws, seat);
+      if (!this.game.bot || r.seats.every(Boolean) || r.seats.findIndex(Boolean) !== seat || r.seats.filter(Boolean).length < (this.game.solo ? 1 : 2)) return this.tell(ws, seat);
       let n = 0; r.lv = [0, 1, 2].includes(m.lv) ? m.lv : 1;
       r.seats = r.seats.map(s => s || { id: null, name: "電腦" + ++n, bot: true });
       this.next(1); r.made = Date.now();

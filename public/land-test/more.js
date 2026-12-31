@@ -59,7 +59,7 @@ bar.addEventListener("click",e=>{if(e.target.closest("button"))clear()},true);
 const add=(name,file,dir,pre)=>{const b=el("button",name);b.onclick=()=>{for(const x of bar.querySelectorAll("button"))x.setAttribute("aria-pressed",x===b);open(file,dir,pre)};bar.append(b);return b};
 for(const g of LIST)add(...g);
 // 選單分兩區：能連線的放前面，其餘（含朋友之後上架的新遊戲）都算單機
-{const ONLINE=["五子棋","象棋大小盤","跳棋","方塊對戰"],css=el("style","#gb b{flex-basis:100%;font-size:15px}#gb b+button~b{margin-top:10px}");document.head.append(css);
+{const ONLINE=["五子棋","象棋大小盤","跳棋","方塊對戰","佔地為王"],css=el("style","#gb b{flex-basis:100%;font-size:15px}#gb b+button~b{margin-top:10px}");document.head.append(css);
 const on=[...bar.children].filter(b=>ONLINE.includes(b.textContent));bar.prepend(el("b","可以連線"),...on,el("b","單機"))}
 
 // 朋友上架新遊戲：讀他網站首頁的遊戲連結，選單自動多出來。只收 games/ 底下的資料夾，名稱只當純文字
