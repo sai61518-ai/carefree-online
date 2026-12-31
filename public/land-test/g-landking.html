@@ -129,19 +129,22 @@ function plan(m,s0,lv,rand=Math.random){const p=s0.turn,near=s0.own.map((o,i)=>i
 
 /* ---------- 狀態與存檔 ---------- */
 const $=id=>document.getElementById(id),SAVE="landking-v1",NAME=["藍軍","紅軍","綠軍","紫軍"],LV=["輕鬆","普通","困難"],UNIT=["槍","弓","騎"],GROUND=["山地","森林","平原"];
-let P={foes:2,size:0,lv:0,wins:{},game:null};try{const o=JSON.parse(localStorage.getItem(SAVE));if(o)P={...P,...o}}catch(e){}
-let map,S,back=[],sel=-1,half=false,moving=false,run=0,busy=false,anim=null,pop=[],lv=0;
-const save=()=>{P.game=S.win>=0||!S.alive[0]?null:{seed:map.seed,size:map.size,players:map.players,lv,s:S};try{localStorage.setItem(SAVE,JSON.stringify(P))}catch(e){}};
-const me=()=>S.turn===0&&S.win<0&&S.alive[0];
+let P={foes:2,size:0,lv:0,sp:0,wins:{},game:null};try{const o=JSON.parse(localStorage.getItem(SAVE));if(o)P={...P,...o}}catch(e){}
+let map,S,back=[],sel=-1,half=false,moving=false,run=0,busy=false,anim=null,pop=[],lv=0,aim=null,log=[],paused=false,again=false;
+const save=()=>{if(!again)P.game=S.win>=0||!S.alive[0]?null:{seed:map.seed,size:map.size,players:map.players,lv,s:S};try{localStorage.setItem(SAVE,JSON.stringify(P))}catch(e){}};
+const me=()=>!again&&S.turn===0&&S.win<0&&S.alive[0];
 const say=t=>{$("say").textContent=t};
-function begin(g){run++;anim=null;pop=[];back=[];sel=-1;half=moving=busy=false;lv=g.lv;map=makeMap(g.seed,g.size,g.players);S=g.s||newGame(map);$("ov").hidden=true;build();save();turn()}
+function begin(g){run++;anim=aim=null;log=[];paused=again=false;pop=[];back=[];sel=-1;half=moving=busy=false;lv=g.lv;map=makeMap(g.seed,g.size,g.players);S=g.s||newGame(map);$("ov").hidden=true;build();save();turn()}
 function hint(){if(!me())return;const i=sel;
  if(S.step==="add")return say(`第 ${S.round} 回合：援兵 ${income(map,S,0)} 人，點一塊自己的地放進去`);
  if(i<0)return say(S.own.some((o,x)=>ready(S,x))?"點自己發亮的地，再點旁邊的地進攻":"沒有能動的兵了，按「結束回合」");
  const k=sent(S.n[i],half);
  say(moving?`調 ${k} 人去哪？點自己相連的地，到了要休息`:`${GROUND[map.land[i]]}${UNIT[map.land[i]]}兵派 ${k} 人，點亮框的地進攻`)}
-function sync(){const m=me()&&!busy;$("undo").disabled=!m||!back.length;$("end").disabled=!m||S.step!=="go";$("half").disabled=$("move").disabled=!m||S.step!=="go";$("half").setAttribute("aria-pressed",half);$("move").setAttribute("aria-pressed",moving);
- const wait=S.win<0&&S.alive[0]&&S.turn!==0;$("end").textContent=wait?"等對手…":"結束回合";draw()}
+const SPEED=["慢","中","快"],theirs=()=>again||(S.win<0&&S.alive[0]&&S.turn!==0);
+function sync(){const m=me()&&!busy,t=theirs(),set=(id,s,off,on)=>{const b=$(id);b.textContent=s;b.disabled=off;b.setAttribute("aria-pressed",!!on)};
+ const see=m&&!back.length&&log.length>0;$("undo").textContent=see?"重看":"復原";$("undo").disabled=!m||!(back.length||see);
+ if(t){set("half","速度"+SPEED[P.sp],false);set("move",paused?"繼續":"暫停",false,paused)}else{set("half","派一半",!m||S.step!=="go",half);set("move","調兵",!m||S.step!=="go",moving)}
+ $("end").textContent=again?"跳過":t?"等對手…":"結束回合";$("end").disabled=!again&&(!m||S.step!=="go");draw()}
 
 /* ---------- 地圖外形：把直線邊變成彎彎的海岸線與邊界 ---------- */
 let U=1,OX=0,OY=0,VW=0,VH=0,DPR=1,geo=[],TOP=0,BOT=0;
@@ -178,6 +181,12 @@ function badge(x,X,Y,t,n,col,dim,k=1){const h=Math.max(23,Math.min(30,U*7))*k,s=
  x.beginPath();x.arc(h/2,h/2,h/2-2.5,0,7);x.fillStyle="#fff3d4";x.fill();x.textAlign="center";x.textBaseline="middle";x.fillStyle=col[2];x.font=`800 ${h*.56}px ${FONT}`;x.fillText(UNIT[t],h/2,h*.53);
  x.fillStyle="#fff";x.font=`800 ${h*.68}px ${FONT}`;x.textAlign="left";x.fillText(s,h+h*.04,h*.54);x.restore();return h}
 function tag(x,X,Y,t,bg){x.save();x.font=`700 14px ${FONT}`;const w=x.measureText(t).width+14;X=Math.max(w/2+3,Math.min(VW-w/2-3,X));x.beginPath();x.roundRect(X-w/2,Y-11,w,22,7);x.fillStyle=bg;x.fill();x.strokeStyle="#fff";x.lineWidth=1.5;x.stroke();x.fillStyle="#fff";x.textAlign="center";x.textBaseline="middle";x.fillText(t,X,Y+1);x.restore()}
+// 王城有沒有危險：替每個對手想一輪，會被打下就先提醒（連繞路、接力進攻都算）。同一個局面只算一次
+let dSeen=null,dBy=-1;
+function danger(){if(dSeen===S)return dBy;dSeen=S;dBy=-1;const c=map.caps[0];
+ for(let o=1;o<S.alive.length&&dBy<0;o++){if(!S.alive[o])continue;for(const j of map.adj[c])if(S.own[j]===o&&fight(S.n[j]-1+income(map,S,o),map.land[j],S.n[c],map.land[c],true).win)dBy=o;
+  let s={...copy(S),turn:o,step:"add"};s.rest.fill(0);for(const x of plan(map,s,1,()=>.5)){s=act(map,s,x)||s;if(s.win>=0)break}if(!s.alive[0])dBy=o}
+ return dBy}
 const colOf=o=>o<0?WILD:C[o];
 function targets(){if(sel<0||!me()||busy)return[];return moving?[...reach(map,S,sel)]:map.adj[sel].filter(j=>S.own[j]!==0)}
 function draw(){if(!map||!VW)return;const x=$("cv").getContext("2d");x.setTransform(DPR,0,0,DPR,0,0);const now=performance.now();
@@ -193,8 +202,11 @@ function draw(){if(!map||!VW)return;const x=$("cv").getContext("2d");x.setTransf
  if(sel>=0){ring(sel,"#ffd84a",6);for(const j of tg)ring(j,moving?"#ffffff":guess(map,S,sel,j,half).win?"#19a35b":"#c9402f",5)}
  S.own.forEach((o,i)=>{const[X,Y]=xy(i),c=colOf(o),cap=isCap(map,S,i);let n=S.n[i];if(anim&&anim.i===i)n-=anim.k;if(cap)castle(x,X,Y-Math.max(9,U*2.6),Math.max(13,U*3.8),c);const h=badge(x,X,Y+(cap?5:0),map.land[i],n,c,o===0&&can&&S.step==="go"&&!ready(S,i));
   if(tg.includes(i)&&!moving){const f=guess(map,S,sel,i,half);tag(x,X,Y+(cap?5:0)+h/2+13,f.win?`攻下 剩${f.left}`:"打不下",f.win?"#12804a":"#b3392a")}});
+ if(aim){const c=aim.hot?"#ffd84a":"#ffffff";ring(aim.i,c,5);ring(aim.j,aim.hot?"#e0281c":"#ffffff",6);const[a,b]=xy(aim.i),[u,v]=xy(aim.j),L=Math.hypot(u-a,v-b)||1,dx=(u-a)/L,dy=(v-b)/L,X=u-dx*17,Y=v-dy*17;
+  for(const[w,k]of[[9,"#172a4a"],[5,c]]){x.strokeStyle=x.fillStyle=k;x.lineWidth=w;x.beginPath();x.moveTo(a+dx*17,b+dy*17);x.lineTo(X,Y);x.stroke();x.beginPath();x.moveTo(X+dx*8,Y+dy*8);x.lineTo(X-dx*6-dy*9,Y-dy*6+dx*9);x.lineTo(X-dx*6+dy*9,Y-dy*6-dx*9);x.closePath();x.lineWidth=w-4;x.stroke();x.fill()}}
  if(anim){const p=Math.min(1,(now-anim.t)/anim.d),e=p<.5?2*p*p:1-(2-2*p)**2/2,[a,b]=xy(anim.i),[c,d]=xy(anim.j),X=a+(c-a)*e,Y=b+(d-b)*e;x.strokeStyle="#ffffffd0";x.lineWidth=4;x.setLineDash([7,8]);x.beginPath();x.moveTo(a,b);x.lineTo(X,Y);x.stroke();x.setLineDash([]);badge(x,X,Y-8*Math.sin(Math.PI*e),map.land[anim.i],anim.k,colOf(S.own[anim.i]),false,1.12)}
- pop=pop.filter(p=>now-p.t<900);for(const p of pop)if(p.text){const z=(now-p.t)/900,[a,b]=xy(p.i);x.globalAlpha=1-z*z;tag(x,a,b-20-z*22,p.text,p.bg);x.globalAlpha=1}
+ pop=pop.filter(p=>now-p.t<(p.d||900));for(const p of pop)if(p.text){const z=(now-p.t)/(p.d||900),[a,b]=xy(p.i);x.globalAlpha=1-z*z;tag(x,a,b-20-z*22,p.text,p.bg);x.globalAlpha=1}
+ if(can&&sel<0){const o=danger();if(o>0){const[a,b]=xy(map.caps[0]);tag(x,a,b+33,NAME[o]+"打得下！","#b3392a")}}
  // 上方戰況：每個人的地數與總兵力
  const L=S.alive.length,w=(VW-12-(L-1)*6)/L;for(let p=0;p<L;p++){const X=6+p*(w+6),on=S.turn===p&&S.win<0,c=C[p];x.globalAlpha=S.alive[p]?1:.4;x.beginPath();x.roundRect(X,5,w,36,10);x.fillStyle=c[2];x.fill();if(on){x.strokeStyle="#ffe06a";x.lineWidth=3;x.stroke()}
   x.fillStyle="#fff";x.textAlign="center";x.textBaseline="middle";x.font=`700 14px ${FONT}`;x.fillText(p?NAME[p]:"你（藍）",X+w/2,16);x.font=`600 13px ${FONT}`;x.fillText(S.alive[p]?`${landsOf(S,p)} 地　${S.n.reduce((a,n,i)=>a+(S.own[i]===p?n:0),0)} 兵`:"被併吞",X+w/2,31);x.globalAlpha=1}
@@ -206,35 +218,58 @@ const later=ms=>new Promise(r=>setTimeout(r,ms));
 let ac;function beep(f,d=.08,type="triangle"){try{ac??=new(window.AudioContext||webkitAudioContext)();if(ac.state==="suspended")ac.resume();const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.06,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start();o.stop(t+d)}catch(e){}}
 
 /* ---------- 進行：動畫播完才換局面 ---------- */
-async function play(a,fast){const id=run,p=S.turn,z=act(map,S,a);if(!z)return false;busy=true;sync();
- if(a.t==="add"){const k=income(map,S,p);S=z;pop.push({i:a.i,t:performance.now(),text:"+"+k,bg:"#17397c"});beep(520);tick();await later(fast?300:250)}
- else if(a.t==="go"){const k=sent(S.n[a.i],a.half),foe=S.own[a.j],hit=foe!==p;if(!p)say(hit?"進攻！":"調兵中…");anim={i:a.i,j:a.j,k,t:performance.now(),d:fast?330:280};tick();await later(anim.d);if(id!==run)return false;anim=null;const win=z.own[a.j]===p;
-  S=z;if(hit){pop.push({i:a.j,t:performance.now(),flash:1,text:win?"佔領":"守住",bg:win?C[p][2]:"#5a5a5a"});beep(win?660:170,win?.12:.18,win?"triangle":"square")}else beep(400);
-  if(hit&&foe>=0&&!z.alive[foe]){S.own.forEach((o,i)=>{if(o===p&&z.rest[i])pop.push({i,t:performance.now(),flash:1})});say(`${p?NAME[p]:"你"}攻下王城，併吞${foe?NAME[foe]:"你"}！`);beep(880,.4);await later(1100)}
-  tick();await later(fast?150:60)}
+// 對手的動作：先標出從哪打到哪，停一下，再出兵，再看結果。跟你有關的停久一點
+const who=o=>o<0?"中立":o?NAME[o]:"你",place=(o,i)=>(o===0?"你的":o<0?"中立":NAME[o]+"的")+(o>=0&&map.caps.includes(i)?"王城":GROUND[map.land[i]]);
+async function hold(ms){let left=ms;while(left>0){await later(40);if(!paused&&$("ov").hidden)left-=40}}
+async function play(a,foeMove){const id=run,p=S.turn,z=act(map,S,a);if(!z)return false;busy=true;sync();
+ const f=foeMove?[1,.55,.22][P.sp]:0;
+ if(a.t==="add"){const k=income(map,S,p);S=z;pop.push({i:a.i,t:performance.now(),text:"+"+k,bg:C[p][2]});beep(520);if(p)say(`${NAME[p]}在${GROUND[map.land[a.i]]}放了 ${k} 個援兵`);tick();await hold(foeMove?750*f:250)}
+ else if(a.t==="go"){const k=sent(S.n[a.i],a.half),foe=S.own[a.j],hit=foe!==p,mineHit=foeMove&&foe===0,slow=f*(mineHit?1.5:foe>=0&&hit?.9:.65),was=S.n[a.j];
+  if(foeMove){aim={i:a.i,j:a.j,hot:mineHit};say(hit?`${NAME[p]} ${k} 個${UNIT[map.land[a.i]]}兵，打${place(foe,a.j)}（${was} 個${UNIT[map.land[a.j]]}兵）`:`${NAME[p]}調 ${k} 人到${GROUND[map.land[a.j]]}`);draw();await hold(700*slow);if(id!==run)return false}
+  else say(hit?"進攻！":"調兵中…");
+  anim={i:a.i,j:a.j,k,t:performance.now(),d:foeMove?Math.max(160,650*slow):280};tick();await later(anim.d);if(id!==run)return false;anim=aim=null;const win=z.own[a.j]===p;
+  S=z;if(hit){pop.push({i:a.j,t:performance.now(),flash:1,d:mineHit?1500:900,text:win?(mineHit?"被攻下":"佔領"):"守住",bg:win?C[p][2]:"#5a5a5a"});beep(win?(mineHit?230:660):170,win?.14:.18,win?"triangle":"square");
+    if(mineHit)say(win?`${place(0,a.j)}被${NAME[p]}攻下了`:`你守住了，剩 ${S.n[a.j]} 人`)}else beep(400);
+  tick();
+  if(hit&&foe>=0&&!z.alive[foe]){S.own.forEach((o,i)=>{if(o===p&&z.rest[i])pop.push({i,t:performance.now(),flash:1})});say(`${who(p)}攻下王城，併吞${who(foe)}！`);beep(880,.4);await hold(foeMove?Math.max(900,1800*f):1100)}
+  await hold(foeMove?700*slow:60)}
  else S=z;
  if(id!==run)return false;busy=false;return true}
-async function turn(){const id=run;hint();sync();
- while(id===run&&S.win<0&&S.alive[0]&&S.turn!==0){say(`${NAME[S.turn]}行動中…`);sync();await later(200);if(id!==run)return;
-  for(const a of plan(map,S,lv)){if(!await play(a,true)||id!==run)return;if(S.win>=0||!S.alive[0])break}
+async function turn(){const id=run;hint();sync();if(S.win<0&&S.alive[0]&&S.turn!==0)log=[];
+ while(id===run&&S.win<0&&S.alive[0]&&S.turn!==0){say(`輪到${NAME[S.turn]}`);sync();await hold([600,350,120][P.sp]);if(id!==run)return;
+  for(const a of plan(map,S,lv)){log.push({s:S,a});if(!await play(a,true)||id!==run)return;if(S.win>=0||!S.alive[0])break}
   if(S.win>=0||!S.alive[0])break;S=act(map,S,{t:"end"})}
- if(id!==run)return;busy=false;back=[];if(S.win>=0||!S.alive[0])return over();save();hint();sync()}
+ if(id!==run)return;busy=false;back=[];if(S.win>=0||!S.alive[0])return over();save();hint();sync();if(log.length)report()}
+// 對手都動完後，說一聲這輪丟了什麼
+function report(){const lost=log.filter(f=>f.a.t==="go"&&f.s.own[f.a.j]===0&&act(map,f.s,f.a).own[f.a.j]!==0),n={};for(const f of lost)n[NAME[f.s.turn]]=(n[NAME[f.s.turn]]||0)+1;
+ if(lost.length)say(`剛才被${Object.entries(n).map(([a,b])=>`${a}打下 ${b} 塊`).join("、")}，可按「重看」。援兵 ${income(map,S,0)} 人，點自己的地放進去`)}
+// 重看對手剛才那一輪；看完或按「跳過」就回到現在
+async function replay(){if(!log.length||again)return;const id=++run,now=S,done=()=>{again=paused=busy=false;anim=aim=null;pop=[];S=now};again=true;sel=-1;moving=half=false;stopReplay=()=>{run++;done();back2()};
+ const back2=()=>{if(S.win>=0||!S.alive[0]){sync();endPanel()}else{hint();sync()}};
+ for(const f of log){S=f.s;if(!await play(f.a,true)||id!==run)return}
+ done();back2()}
+let stopReplay=()=>{};
 async function mine(a){back.push(S);if(!await play(a))return;sel=-1;moving=half=false;
  // 騎兵打贏還能動：直接幫他選好
  if(a.t==="go"&&S.win<0&&S.own[a.j]===0&&ready(S,a.j)&&map.adj[a.j].some(j=>S.own[j]!==0))sel=a.j;
  if(S.win>=0)return over();save();hint();if(sel>=0)say("騎兵打贏還能再動，點亮框的地繼續進攻");sync()}
-function over(){const win=S.win===0,k=lv;if(win)P.wins[k]=(P.wins[k]||0)+1;save();sync();say(win?"天下是你的了！":"王城失守");beep(win?990:140,.5);
- const id=run;setTimeout(()=>{if(id===run)panel(win?"你稱王了！":"王城失守",win?`第 ${S.round} 回合統一全島，${LV[k]}難度累積 ${P.wins[k]} 勝`:`撐了 ${S.round} 回合，被${NAME[S.own[map.caps[0]]]||"對手"}併吞`,true)},700)}
+function over(){const win=S.win===0,k=lv;if(win)P.wins[k]=(P.wins[k]||0)+1;save();sync();if(win)say("天下是你的了！");beep(win?990:140,.5);
+ const id=run;setTimeout(()=>{if(id===run)endPanel()},win?700:1500)}
+// 輸了要講清楚：誰、從哪裡、派多少人，而王城當時剩幾人
+function endPanel(){if(S.win===0)return panel("你稱王了！",`第 ${S.round} 回合統一全島，${LV[lv]}難度累積 ${P.wins[lv]||1} 勝`,true);
+ const f=log[log.length-1],p=f.s.turn,{i,j,half}=f.a,t=map.land[i],why=beats(t,map.land[j])?`，${UNIT[t]}兵又剛好剋${UNIT[map.land[j]]}兵`:"";
+ panel("王城失守",`第 ${S.round} 回合，${NAME[p]}從旁邊的${GROUND[t]}派 ${sent(f.s.n[i],half)} 個${UNIT[t]}兵打進來。你的王城只剩 ${f.s.n[j]} 人${why}。`,true)}
 
 /* ---------- 開局設定 ---------- */
-function panel(title,text,ended){const c=$("card"),mk=(t,s,k)=>{const e=document.createElement(t);if(s)e.textContent=s;if(k)e.className=k;return e};c.replaceChildren(mk("h2",title),mk("p",text));
+function panel(title,text,ended){const c=$("card"),mk=(t,s,k)=>{const e=document.createElement(t);if(s)e.textContent=s;if(k)e.className=k;return e};c.scrollTop=0;c.replaceChildren(mk("h2",title),mk("p",text));
  for(const[k,n,l]of[["foes","對手（電腦）",["1 個","2 個","3 個"]],["size","地圖",["小","中","大"]],["lv","難度",LV]]){const d=mk("div","","pick");l.forEach((s,i)=>{const v=k==="foes"?i+1:i,b=mk("button",s);b.type="button";b.setAttribute("aria-pressed",P[k]===v);b.onclick=()=>{P[k]=v;for(const o of d.children)o.setAttribute("aria-pressed",o===b)};d.append(b)});c.append(mk("h3",n),d)}
+ if(ended&&S.win!==0&&log.length){const v=mk("button","重看怎麼輸的","alt");v.type="button";v.onclick=()=>{$("ov").hidden=true;replay()};c.children[1].after(v)}
  const go=mk("button","開始","go");go.type="button";go.onclick=()=>begin({seed:Math.floor(Math.random()*1e6),size:P.size,players:P.foes+1,lv:P.lv});c.append(go);
  if(map){const same=mk("button",ended?"同一張地圖再來":"繼續這一局","alt");same.type="button";same.onclick=()=>{if(ended)begin({seed:map.seed,size:map.size,players:map.players,lv});else $("ov").hidden=true};c.append(same)}
  $("ov").hidden=false}
 
 /* ---------- 操作 ---------- */
-function tap(i){if(!me()||busy)return;
+function tap(i){if(!me()||busy||again)return;
  if(i<0){sel=-1;moving=false;hint();return sync()}
  if(S.step==="add")return S.own[i]===0?mine({t:"add",i}):say("援兵只能放在自己（藍色）的地");
  if(sel>=0&&targets().includes(i))return mine({t:"go",i:sel,j:i,half});
@@ -246,11 +281,11 @@ const cv=$("cv");let down=null;
 cv.addEventListener("pointerdown",e=>{down=[e.clientX,e.clientY]});
 cv.addEventListener("pointerup",e=>{if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>24)return down=null;down=null;const r=cv.getBoundingClientRect(),x=(e.clientX-r.left-OX)/U,y=(e.clientY-r.top-OY)/U;tap(geo.findIndex(g=>inside(g.pts,x,y)))});
 cv.addEventListener("touchend",e=>e.preventDefault(),{passive:false});
-$("half").onclick=()=>{half=!half;hint();sync()};
-$("move").onclick=()=>{if(sel<0)return say("先點要派出去的地，再按「調兵」");if(!moving&&!reach(map,S,sel).size)return say("這塊地沒有跟其他自己的地相連");moving=!moving;hint();sync()};
-$("undo").onclick=()=>{if(busy||!back.length)return;S=back.pop();sel=-1;moving=false;save();hint();sync()};
-$("end").onclick=()=>{if(!me()||busy)return;const z=act(map,S,{t:"end"});if(!z)return;S=z;sel=-1;moving=half=false;back=[];save();turn()};
-$("new").onclick=()=>panel("佔地為王","併吞所有對手就獲勝",S&&(S.win>=0||!S.alive[0]));
+$("half").onclick=()=>{if(theirs()){P.sp=(P.sp+1)%3;save();return sync()}half=!half;hint();sync()};
+$("move").onclick=()=>{if(theirs()){paused=!paused;return sync()}if(sel<0)return say("先點要派出去的地，再按「調兵」");if(!moving&&!reach(map,S,sel).size)return say("這塊地沒有跟其他自己的地相連");moving=!moving;hint();sync()};
+$("undo").onclick=()=>{if(busy)return;if(!back.length)return replay();S=back.pop();sel=-1;moving=false;save();hint();sync()};
+$("end").onclick=()=>{if(again)return stopReplay();if(!me()||busy)return;const z=act(map,S,{t:"end"});if(!z)return;S=z;sel=-1;moving=half=false;back=[];save();turn()};
+$("new").onclick=()=>again?stopReplay():panel("佔地為王","併吞所有對手就獲勝",S&&(S.win>=0||!S.alive[0]));
 addEventListener("resize",fit);if(window.ResizeObserver)new ResizeObserver(fit).observe($("area"));
 {const g=P.game;let ok=false;if(g&&g.s)try{begin(g);ok=true}catch(e){P.game=null}
  if(!ok){begin({seed:Math.floor(Math.random()*1e6),size:P.size,players:P.foes+1,lv:P.lv});panel("佔地為王","併吞所有對手就獲勝",false);$("card").lastChild.remove()}}
