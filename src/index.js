@@ -1,5 +1,6 @@
 import { GAMES, optOf } from "./games/index.js";
 export { Room } from "./room.js";
+export { Notify } from "./notify.js";
 
 // 只接受忘憂園網站和這個站自己的網頁
 const SITES = ["https://sai61518-ai.github.io"];
@@ -33,6 +34,19 @@ export default {
         if (await env.ROOMS.get(env.ROOMS.idFromName(m[1] + ":" + code)).create(m[1], optOf(m[1], url.searchParams.get("opt")))) return json({ code });
       }
       return json({ err: "busy" }, 503);
+    }
+    // 提醒通知：POST /api/notify/<key|sync|test|status|off>
+    m = url.pathname.match(/^\/api\/notify\/(key|sync|test|status|off)$/);
+    if (m && req.method === "POST") {
+      if (tooMany("p" + ip, 60)) return json({ err: "busy" }, 429);
+      const at = name => env.NOTIFY.get(env.NOTIFY.idFromName(name));
+      if (m[1] === "key") return json({ key: await at("keys").pub() });
+      let b; try { const t = await req.text(); if (t.length > 20000) throw 0; b = JSON.parse(t); } catch { return json({ err: "bad" }, 400); }
+      if (typeof b?.id !== "string" || !/^[0-9a-f]{32}$/.test(b.id)) return json({ err: "bad" }, 400);
+      const d = at("d:" + b.id);
+      if (m[1] === "off") { await d.off(); return json({ ok: true }); }
+      const r = m[1] === "sync" ? await d.sync(b.sub, b.list) : m[1] === "test" ? await d.test() : await d.status();
+      return r ? json(r) : json({ err: m[1] === "sync" ? "bad" : "none" }, m[1] === "sync" ? 400 : 404);
     }
     // 進房間：/ws/<遊戲>/<房號>
     m = url.pathname.match(/^\/ws\/([a-z]{1,20})\/(\d{6})$/);
