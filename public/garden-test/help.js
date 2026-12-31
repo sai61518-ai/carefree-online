@@ -4,13 +4,14 @@
 // 每款：goal 目標、how 三四句玩法、tip 可省略
 const PAUSE="看說明時遊戲不會停，先按遊戲裡的「暫停」再看。";
 const HELP={
-"狗狗在哪":{goal:"找出每一隻狗狗躲在哪一格。",how:["每一列、每一行、每一種顏色，都剛好有一隻狗狗。","狗狗不能相鄰，斜角也不行。","點一下標 ✕（確定沒有），點第二下放狗狗，點第三下清除。"],tip:"手指滑過空格可以一次標很多 ✕。卡住就按「提示」。"},
-"疏通停車場":{goal:"把車開出來，載走所有排隊的乘客。",how:["點一台車，它會朝箭頭方向開出去，前面有東西擋住就開不了。","開出來的車停在停靠區，乘客只上同顏色的車，最前面的人先上。","停靠區只有 5 格，停滿又沒人能上車就輸了。"],tip:"先看排在最前面的乘客是什麼顏色，再決定開哪一台。"},
+"狗狗在哪":{goal:"找出每一隻狗狗躲在哪一格。",how:["每一列、每一行、每一種顏色，都剛好有一隻狗狗。","狗狗不能相鄰，斜角也不行。","點一下標 ✕（確定沒有），點第二下放狗狗，點第三下清除。"],tip:"手指滑過空格可以一次標很多 ✕，從 ✕ 開始滑則是一次擦掉。卡住就按「提示」。"},
+"疏通停車場":{goal:"把車開出來，載走所有排隊的乘客。",how:["點一台車，它會朝箭頭方向開出去，前面有東西擋住就開不了。","開出來的車停在停靠區，乘客只上同顏色的車，最前面的人先上。","停靠區只有 5 格，停滿又沒人能上車就輸了。","石頭擋路時點它可以敲碎，但碎石會先佔停靠區 1 格，等 4 位乘客上車才清掉。"],tip:"先看排在最前面的乘客是什麼顏色，再決定開哪一台。"},
 "五子棋":{goal:"先把自己的 5 顆棋連成一條線。",how:["黑棋先下，兩邊輪流，一次放一顆。","橫、直、斜都算，6 顆以上也算贏。","同一格要點兩次才會放下，避免按錯。"],tip:"對方連成 3 顆、兩頭都空著的時候就要擋。"},
 "象棋大小盤":{goal:"大盤要將死對方的將帥，小盤要吃光對方的棋子。",how:["點自己的棋子，再點要去的位置。","大盤是一般象棋，紅方先走。","小盤是暗棋：棋子蓋著，輪到你時可以翻一顆，或走一步、吃一顆。"],tip:"完整規則在棋盤下方的「這一盤的規則」。"},
 "跳棋":{goal:"把自己的 10 顆珠子全部走到正對面的角。",how:["一次動一顆，可以走到旁邊的空格。","也可以跳過緊鄰的一顆珠子，落在它正後方的空格，能跳就可以一直跳。","誰的珠子都能當跳板，被跳過的不會被吃掉。"],tip:"把珠子排成隔一格一顆，就能一口氣跳很遠。"},
 "方塊對戰":{goal:"排滿一整行就消掉，撐得比對手久就贏。",how:["用下面的按鈕左右移動、旋轉，按住「加速」會落得比較快；在盤面上往下快滑，會直接落到底。","一次消 2、3、4 行，會送 1、2、4 行灰色方塊給對手。","盤面左邊的紅條是對手送來的，趕快消行可以抵銷。","點「保留」可以把方塊留著，之後再換回來用。"],tip:"離開畫面超過 20 秒，這局就算輸。"},
 "麻將消消樂":{goal:"兩張兩張消掉，把整堆麻將清光。",how:["點兩張一樣的牌就會消掉。","亮的牌才能拿：上面沒有壓著牌，而且左邊或右邊至少一邊是空的。","暗的牌還不能拿，要先消掉壓住它或擋住它的牌。"],tip:"每一關都一定消得完。卡住就按「復原」、「提示」或「洗牌」。"},
+"泡泡龍":{goal:"把上面的泡泡全部打掉。",how:["手指按住畫面瞄準，放開就發射；碰到牆會反彈。","3 顆以上同色連在一起就會破，下面沒連著的會跟著掉。","好幾次沒消到，天花板會往下降一排。","泡泡碰到虛線就輸了。"],tip:"點左下角的下一顆，可以跟手上的交換。手指拉到發射台下面再放開，就不會發射。"},
 "上班偷打怪":{goal:"守住城門，別讓怪物把城池生命扣光。",how:["點空地招募角色，角色會自動攻擊。","武將打近的，打不到會飛的；弓手射得遠；道士的法術不怕護甲。","打倒怪物拿金幣和裝備，到「背包」換裝，到「商店」買東西。","每一波結束會翻一張命運之牌，好壞效果一起生效。"],tip:PAUSE},
 "小小魔劍士":{goal:"闖過 10 層，打倒最後一層的魔王。",how:["主角會自己走、自己打，你負責幫武器搭配招式。","每過一層可以選一個獎勵，在「配置」裡把它放進武器的格子。","效果和輔助要放在攻擊的左邊，才會作用到右邊最近的攻擊。","倒下也會帶回碎片，可以在營地強化，下次更強。"],tip:PAUSE},
 "毛線織圖":{goal:"用下面的毛線，把上面的圖案全部織完。",how:["點一顆毛線，它會進到暫存區，自動去織同顏色的格子。","旁邊有空位的毛線才能點，最上面一排一開始就能點。","圖案每一欄只能從最下面那格開始織。","暫存區織不動、又放不進新毛線就輸了。"],tip:"點之前先看每一欄最下面那格是什麼顏色。"},
@@ -33,7 +34,7 @@ body.gaming #gf{top:calc(44px + env(safe-area-inset-top,0px));height:calc(100% -
 #gtop #gback{display:none}
 body.gfull #gtop #gback{display:flex}body.gfull #gtop b{flex:1}
 body.gfull nav{visibility:hidden}
-body.gfull #gf{height:calc(100% - 44px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))!important;box-shadow:0 60px 0 #d9f2e3}
+body.gfull #gf{height:calc(100% - 44px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))!important;box-shadow:0 60px 0 var(--gbg)}
 #ghelp{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:#0b1f3f99;padding:calc(16px + env(safe-area-inset-top,0px)) 16px calc(16px + env(safe-area-inset-bottom,0px))}
 #ghelp>div{box-sizing:border-box;width:100%;max-width:420px;max-height:100%;overflow:auto;overscroll-behavior:contain;background:#fffdf6;color:#14324a;border-top:5px solid #e8b84a;border-radius:14px;padding:18px 18px 16px;font-size:17px;line-height:1.6;text-align:left}
 #ghelp h2{margin:0 0 4px;font-size:21px;color:#a62a23}
@@ -42,7 +43,8 @@ body.gfull #gf{height:calc(100% - 44px - env(safe-area-inset-top,0px) - env(safe
 #ghelp svg{display:block;width:100%;max-width:280px;margin:12px auto 0;background:none;border:0}#ghelp svg text{fill:#14324a;font-size:15px}
 #ghelp button{display:block;width:100%;min-height:46px;margin-top:14px;border:0;border-radius:10px;background:#a62a23;color:#fff;font-size:17px}`;
 document.head.append(st);
-const FULL=["麻將消消樂"];
+// 全畫面的遊戲，以及遊戲底色（墊在手機最下緣）
+const FULL={"麻將消消樂":"#d9f2e3","泡泡龍":"#d6ecff","狗狗在哪":"#eafaff","疏通停車場":"#e9e6df"};
 const top=mk("div"),name=mk("b"),q=mk("button"),bk=mk("button","","‹ 選單");bk.id="gback";bk.type="button";bk.onclick=()=>{tab("h");tab("g")};top.id="gtop";q.type="button";q.append(mk("i","","？"),"玩法");top.append(bk,name,q);document.body.append(top);
 
 // 數織的小範例：一列 6 格、數字「3 1」
@@ -58,7 +60,7 @@ function open(){const n=name.textContent,h=Object.hasOwn(HELP,n)&&HELP[n];if(!h|
  document.body.append(box);b.focus({preventScroll:true})}
 q.onclick=open;
 function sync(){const b=fr.hidden?null:bar.querySelector('button[aria-pressed="true"]'),n=b?b.textContent.trim():"";if(!n&&box)close();
- name.textContent=n;document.body.classList.toggle("gfull",FULL.includes(n));q.hidden=!Object.hasOwn(HELP,n);q.style.display=q.hidden?"none":"";q.setAttribute("aria-label",n+"怎麼玩")}
+ name.textContent=n;document.body.classList.toggle("gfull",Object.hasOwn(FULL,n));document.body.style.setProperty("--gbg",FULL[n]||"");q.hidden=!Object.hasOwn(HELP,n);q.style.display=q.hidden?"none":"";q.setAttribute("aria-label",n+"怎麼玩")}
 new MutationObserver(sync).observe(bar,{subtree:true,childList:true,attributes:true,attributeFilter:["aria-pressed"]});
 new MutationObserver(sync).observe(fr,{attributes:true,attributeFilter:["hidden"]});sync();
 })();

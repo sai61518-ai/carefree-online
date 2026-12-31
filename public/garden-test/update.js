@@ -2,7 +2,7 @@
 // 自動更新：從主畫面圖示打開時，iPhone 會拿手機裡存的舊網頁來用。
 // 每次打開或切回來，都問網站現在是哪一版；比較新就把檔案重抓一次再重新整理。只換程式，不碰紀錄。
 if(!/\.github\.io$/.test(location.hostname)||window.top!==window)return;
-const PAGE=location.pathname,VER="app-ver",TRY="app-try",MORE=["g-gomoku.html","g-xiangqi.html","g-tiaoqi.html","g-fangkuai.html","g-majiang.html","net.js","net-ui.js","net-config.js"];
+const PAGE=location.pathname,VER="app-ver",TRY="app-try",MORE=["g-gomoku.html","g-xiangqi.html","g-tiaoqi.html","g-fangkuai.html","g-majiang.html","g-paopao.html","net.js","net-ui.js","net-config.js"];
 const mine=+new Date(document.lastModified),get=(s,k)=>{try{return s.getItem(k)}catch(e){return null}},put=(s,k,v)=>{try{s.setItem(k,v);return true}catch(e){return false}};
 let touched=false,busy=false,last=0,bar=null;
 for(const t of["pointerdown","keydown"])addEventListener(t,()=>touched=true,true);

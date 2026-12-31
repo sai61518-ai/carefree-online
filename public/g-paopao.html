@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>泡泡龍</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="only light">
+<meta name="darkreader-lock">
+<style>
+:root{color-scheme:only light;--ink:#17335c;--go:#d63a5e}
+*{box-sizing:border-box;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+body{position:fixed;inset:0;margin:0;touch-action:none;background:#d6ecff;color:var(--ink);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;font-size:16px;line-height:1.4;
+padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+main{max-width:520px;height:100%;margin:0 auto;padding:8px;display:flex;flex-direction:column}
+.row{display:flex;align-items:center;gap:6px}
+button{font:inherit;font-weight:700;min-height:44px;border:0;border-radius:10px;padding:0 12px;background:#fff;color:var(--ink);box-shadow:inset 0 0 0 1px #17335c33;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}button:focus-visible{outline:3px solid #2563c9;outline-offset:2px}
+#lv{flex:1;text-align:center;font-weight:700}#prev,#next{width:44px;padding:0;flex:none}
+#info{display:flex;justify-content:space-between;gap:8px;padding:6px 4px;font-size:15px;font-variant-numeric:tabular-nums}
+#area{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+#wrap{position:relative;flex:none}
+#cv{display:block;border-radius:12px;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#ov{position:absolute;inset:0;border-radius:12px;background:#0d2348e0;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:16px}
+#ov b{font-size:28px}#ov button{background:var(--go);color:#fff;box-shadow:none}
+</style>
+</head>
+<body>
+<main>
+<div class="row"><button type="button" id="prev" aria-label="上一關">◀</button><span id="lv"></span><button type="button" id="re">重來</button><button type="button" id="next" aria-label="下一關">▶</button></div>
+<div id="info"><span id="left"></span><span id="miss" role="status"></span><span id="pt"></span></div>
+<div id="area"><div id="wrap"><canvas id="cv" aria-label="泡泡盤面，手指按住瞄準，放開發射"></canvas><div id="ov" hidden><b id="oh"></b><span id="ot"></span><button type="button" id="on"></button></div></div></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+// 場地用「一顆泡泡寬」當單位：寬 10、高 13.8，畫面大小不影響玩法
+const W=10,HT=13.8,RH=.866,SX=W/2,SY=12.9,LINE=11.3,HIT=.87,SPEED=24;
+/* ---------- 規則 ---------- */
+const cols=r=>r%2?W-1:W,key=(r,c)=>r*W+c;
+const pos=(r,c,top)=>[c+(r%2?1:.5),top*RH+r*RH+.5];
+const near=(r,c)=>{const o=r%2?1:0;return[[r,c-1],[r,c+1],[r-1,c-1+o],[r-1,c+o],[r+1,c-1+o],[r+1,c+o]].filter(([a,b])=>a>=0&&b>=0&&b<cols(a))};
+function rng(a){return()=>{a=(a+0x6D2B79F5)|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const rule=l=>({rows:Math.min(9,4+Math.ceil(l/3)),kinds:Math.min(6,3+Math.ceil(l/4)),miss:l<6?6:l<16?5:4});
+function deal(l){const r=rng(l*7919+13),{rows,kinds}=rule(l),g={};for(let a=0;a<rows;a++)for(let c=0;c<cols(a);c++){const n=near(a,c).map(([x,y])=>g[key(x,y)]).filter(Boolean);g[key(a,c)]=n.length&&r()<.5?n[Math.floor(r()*n.length)]:1+Math.floor(r()*kinds)}return g}
+const rc=k=>[Math.floor(k/W),k%W];
+// 沿著角度飛，碰到牆反彈；碰到泡泡或天花板就停在最近的空格
+function fly(g,top,ang){let x=SX,y=SY,dx=Math.cos(ang),dy=-Math.sin(ang);const S=.08,path=[[x,y]],list=Object.keys(g).map(k=>pos(...rc(+k),top));
+ for(let i=0;i<2000;i++){x+=dx*S;y+=dy*S;if(x<.5){x=1-x;dx=-dx;path.push([x,y])}else if(x>W-.5){x=2*W-1-x;dx=-dx;path.push([x,y])}
+  if(y<=top*RH+.5||list.some(([a,b])=>(a-x)**2+(b-y)**2<HIT*HIT))break}
+ path.push([x,y]);let best=null,bd=9;const low=Math.max(0,...Object.keys(g).map(k=>rc(+k)[0]))+1;
+ for(let r=0;r<=low;r++)for(let c=0;c<cols(r);c++){if(g[key(r,c)]||(r&&!near(r,c).some(([a,b])=>g[key(a,b)])))continue;const[a,b]=pos(r,c,top),d=(a-x)**2+(b-y)**2;if(d<bd){bd=d;best=[r,c]}}
+ return{path,cell:best}}
+function group(g,s,ok){const seen=new Set(s),q=[...s];while(q.length){for(const[a,b]of near(...rc(q.pop()))){const k=key(a,b);if(g[k]&&!seen.has(k)&&ok(k)){seen.add(k);q.push(k)}}}return seen}
+// 放上去：三顆以上同色就破，沒連到天花板的跟著掉
+function land(g,[r,c],k){g={...g};const at=key(r,c);g[at]=k;const same=group(g,[at],j=>g[j]===k);if(same.size<3)return{g,pop:[],drop:[]};
+ const pop=[...same].map(j=>[j,g[j]]);for(const j of same)delete g[j];const held=group(g,Object.keys(g).map(Number).filter(j=>j<W),()=>true),drop=Object.keys(g).map(Number).filter(j=>!held.has(j)).map(j=>[j,g[j]]);for(const[j]of drop)delete g[j];return{g,pop,drop}}
+const lowest=(g,top)=>Math.max(0,...Object.keys(g).map(k=>pos(...rc(+k),top)[1]+.5));
+
+/* ---------- 存檔與狀態 ---------- */
+let S={lv:1,top:1,best:{},game:null};try{const o=JSON.parse(localStorage.getItem('paopao-v1'));if(o)S={...S,...o}}catch(e){}
+let g,top_,now_,next_,miss,score,end=0,aim=null,shot=null,fx=[],unit=30;
+const save=()=>{S.game=end?null:{lv:S.lv,g,top:top_,now:now_,next:next_,miss,score};try{localStorage.setItem('paopao-v1',JSON.stringify(S))}catch(e){}};
+const alive=()=>[...new Set(Object.values(g))];
+const pick=()=>{const a=alive();return a[Math.floor(Math.random()*a.length)]||1};
+function start(keep){const o=S.game;end=0;aim=shot=null;fx=[];
+ if(keep&&o&&o.lv===S.lv&&o.g){g=o.g;top_=o.top;now_=o.now;next_=o.next;miss=o.miss;score=o.score}
+ else{g=deal(S.lv);top_=miss=score=0;now_=pick();next_=pick()}
+ $('ov').hidden=true;save();info();draw()}
+function info(){$('lv').textContent=`第 ${S.lv} 關`;$('left').textContent=`剩 ${Object.keys(g).length} 顆`;const n=rule(S.lv).miss-miss;$('miss').textContent=`再 ${n} 次沒消到會下降`;$('miss').style.color=n<2?'#c0203f':'';$('pt').textContent=`${score} 分`;$('prev').disabled=S.lv<2}
+function finish(win){end=win?1:2;if(win){const b=S.best[S.lv]||0;S.best[S.lv]=Math.max(b,score);S.top=Math.max(S.top,S.lv+1);$('oh').textContent='過關！';$('ot').textContent=`${score} 分${b&&score>b?'，新紀錄！':b?`　最佳 ${S.best[S.lv]} 分`:''}`;$('on').textContent='下一關'}
+ else{$('oh').textContent='泡泡碰到底線了';$('ot').textContent=`${score} 分`;$('on').textContent='再試一次'}
+ save();setTimeout(()=>{if(end)$('ov').hidden=false},win?700:500);beep(win?880:150,.3)}
+function settled(){const k=shot.k,r=land(g,shot.cell,k),t=performance.now();shot=null;g=r.g;
+ if(r.pop.length){for(const[j,c]of r.pop){const[x,y]=pos(...rc(j),top_);fx.push({x,y,c,t:t+Math.random()*80,vy:0})}for(const[j,c]of r.drop){const[x,y]=pos(...rc(j),top_);fx.push({x,y,c,t,vy:1,vx:(Math.random()-.5)*3})}score+=r.pop.length*10+r.drop.length*20;beep(520+Math.min(8,r.pop.length+r.drop.length)*45,.12)}
+ else{beep(220,.05);if(++miss>=rule(S.lv).miss){miss=0;top_++;beep(120,.2)}}
+ if(!Object.keys(g).length)finish(true);else if(lowest(g,top_)>LINE)finish(false);
+ else{const a=alive();if(!a.includes(now_))now_=pick();if(!a.includes(next_))next_=pick()}
+ save();info()}
+function fire(ang){if(end||shot)return;const f=fly(g,top_,ang);if(!f.cell)return;shot={...f,k:now_,d:0};now_=next_;next_=pick();aim=null;beep(360,.05);loop()}
+$('re').onclick=()=>{S.game=null;start()};const go=l=>{S.lv=Math.max(1,Math.min(9999,l));S.game=null;start()};
+$('prev').onclick=()=>go(S.lv-1);$('next').onclick=()=>go(S.lv+1);$('on').onclick=()=>go(S.lv+(end===1?1:0));
+
+/* ---------- 畫面（全部畫在畫布上，深色模式不會改到顏色） ---------- */
+const DPR=Math.min(3,devicePixelRatio||1),COL=[null,'#f0445c','#ffc21a','#2f9bff','#35c46a','#a35cf0','#ff8a2b'],art=new Map();
+// 每種顏色有自己的圖案，不用只靠顏色分辨
+const MARK=[null,(x,s)=>{x.beginPath();x.moveTo(0,s*.75);x.bezierCurveTo(-s*1.5,-s*.2,-s*.7,-s*1.1,0,-s*.35);x.bezierCurveTo(s*.7,-s*1.1,s*1.5,-s*.2,0,s*.75);x.fill()},
+ (x,s)=>{x.beginPath();for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,r=i%2?s*.42:s*.95;x.lineTo(Math.cos(a)*r,Math.sin(a)*r)}x.closePath();x.fill()},
+ (x,s)=>{x.beginPath();x.moveTo(0,-s);x.quadraticCurveTo(s*1.1,s*.3,0,s*.8);x.quadraticCurveTo(-s*1.1,s*.3,0,-s);x.fill()},
+ (x,s)=>{for(let i=0;i<4;i++){const a=Math.PI/4+i*Math.PI/2;x.beginPath();x.arc(Math.cos(a)*s*.48,Math.sin(a)*s*.48,s*.44,0,7);x.fill()}},
+ (x,s)=>{x.beginPath();x.moveTo(0,-s*.95);x.lineTo(s*.75,0);x.lineTo(0,s*.95);x.lineTo(-s*.75,0);x.closePath();x.fill()},
+ (x,s)=>{for(let i=0;i<5;i++){const a=-Math.PI/2+i*Math.PI*.4;x.beginPath();x.arc(Math.cos(a)*s*.55,Math.sin(a)*s*.55,s*.36,0,7);x.fill()}}];
+function ball(k){const u=unit,q=k+'/'+u;if(art.has(q))return art.get(q);const c=document.createElement('canvas');c.width=c.height=Math.ceil(u*DPR);const x=c.getContext('2d');x.scale(c.width/u,c.width/u);const r=u*.48;x.translate(u/2,u/2);
+ x.fillStyle=COL[k];x.beginPath();x.arc(0,0,r,0,7);x.fill();let q1=x.createRadialGradient(-r*.3,-r*.4,r*.1,0,0,r);q1.addColorStop(0,'#ffffff80');q1.addColorStop(.55,'#ffffff00');q1.addColorStop(1,'#00000040');x.fillStyle=q1;x.beginPath();x.arc(0,0,r,0,7);x.fill();
+ x.fillStyle='#ffffffe0';MARK[k](x,r*.5);x.fillStyle='#ffffffb0';x.beginPath();x.ellipse(-r*.42,-r*.58,r*.26,r*.14,-.6,0,7);x.fill();art.set(q,c);return c}
+function fit(){const a=$('area');unit=Math.max(16,Math.min(a.clientWidth/W,a.clientHeight/HT,50));art.clear();const c=$('cv');c.width=Math.round(W*unit*DPR);c.height=Math.round(HT*unit*DPR);c.style.width=W*unit+'px';c.style.height=HT*unit+'px';if(g)draw()}
+function draw(){const c=$('cv'),x=c.getContext('2d'),u=unit,t=performance.now(),X=W*u,Y=HT*u;x.setTransform(DPR,0,0,DPR,0,0);
+ const bg=x.createLinearGradient(0,0,0,Y);bg.addColorStop(0,'#1c3f7a');bg.addColorStop(1,'#3a78b8');x.fillStyle=bg;x.fillRect(0,0,X,Y);
+ const put=(k,a,b,z=1,al=1)=>{x.globalAlpha=al;x.drawImage(ball(k),(a-.5*z)*u,(b-.5*z)*u,u*z,u*z);x.globalAlpha=1};
+ if(top_){x.fillStyle='#e8b84a';x.fillRect(0,0,X,top_*RH*u);x.fillStyle='#b98722';x.fillRect(0,top_*RH*u-4,X,4)}
+ x.strokeStyle='#ffffffa0';x.lineWidth=2;x.setLineDash([8,7]);x.beginPath();x.moveTo(0,LINE*u);x.lineTo(X,LINE*u);x.stroke();x.setLineDash([]);
+ for(const k in g)put(g[k],...pos(...rc(+k),top_));
+ if(aim!==null&&!shot&&!end){const f=fly(g,top_,aim);let rest=.7;x.fillStyle='#fff';for(let i=1;i<f.path.length;i++){const[a,b]=f.path[i-1],[p,q]=f.path[i],L=Math.hypot(p-a,q-b);let d=rest;for(;d<L;d+=.5){x.beginPath();x.arc((a+(p-a)*d/L)*u,(b+(q-b)*d/L)*u,2.6,0,7);x.fill()}rest=d-L}
+  if(f.cell){const[a,b]=pos(...f.cell,top_);x.lineWidth=2.5;x.strokeStyle='#fff';x.beginPath();x.arc(a*u,b*u,u*.44,0,7);x.stroke()}}
+ // 發射台與下一顆
+ x.fillStyle='#ffffff26';x.beginPath();x.arc(SX*u,SY*u,u*.82,0,7);x.fill();if(!end)put(now_,SX,SY,1.1);
+ if(!end){put(next_,1.35,SY,.8);x.fillStyle='#fff';x.font=`700 ${Math.max(12,u*.36)}px "PingFang TC","Noto Sans TC","Noto Sans CJK TC",sans-serif`;x.textBaseline='middle';x.textAlign='left';x.fillText('點我交換',1.95*u,SY*u)}
+ if(shot){let d=shot.d;for(let i=1;i<shot.path.length;i++){const[a,b]=shot.path[i-1],[p,q]=shot.path[i],L=Math.hypot(p-a,q-b);if(d<=L||i===shot.path.length-1){const z=Math.min(1,d/(L||1));put(shot.k,a+(p-a)*z,b+(q-b)*z);break}d-=L}}
+ fx=fx.filter(f=>t-f.t<(f.vy?900:240));for(const f of fx){const p=Math.max(0,t-f.t);if(f.vy){const s=p/1000;put(f.c,f.x+f.vx*s,f.y+22*s*s,1,Math.max(0,1-p/900))}else put(f.c,f.x,f.y,1+p/500,1-p/240)}}
+let running=false,prev=0;
+function loop(){if(running)return;running=true;prev=performance.now();const f=t=>{const dt=Math.min(.05,Math.max(0,t-prev)/1000);prev=t;if(shot){shot.d+=dt*SPEED;let L=0;for(let i=1;i<shot.path.length;i++)L+=Math.hypot(shot.path[i][0]-shot.path[i-1][0],shot.path[i][1]-shot.path[i-1][1]);if(shot.d>=L)settled()}draw();if(shot||fx.length)requestAnimationFrame(f);else running=false};requestAnimationFrame(f)}
+
+/* ---------- 手指操作：按住瞄準、放開發射 ---------- */
+const cv=$('cv');let hold=null;
+const at=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/unit,(e.clientY-r.top)/unit]};
+// 手指低於發射台就算取消；角度太平的拉回最小角度
+const angle=([x,y])=>{if(y>SY-.4)return null;return Math.max(.14,Math.min(Math.PI-.14,Math.atan2(SY-y,x-SX)))};
+cv.onpointerdown=e=>{if(!e.isPrimary||end)return;e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(x){}const p=at(e);
+ if(p[1]>SY-.8&&p[0]<4.1){if(!shot&&now_!==next_){[now_,next_]=[next_,now_];beep(300,.04);save();draw()}return}hold=true;aim=angle(p);draw()};
+cv.onpointermove=e=>{if(!hold||!e.isPrimary)return;aim=angle(at(e));if(!running)draw()};
+cv.onpointerup=e=>{if(!hold||!e.isPrimary)return;hold=null;const a=angle(at(e));aim=null;if(a!==null)fire(a);if(!running)draw()};
+cv.onpointercancel=()=>{hold=null;aim=null;draw()};
+for(const t of['touchstart','touchend'])cv.addEventListener(t,e=>e.preventDefault(),{passive:false});
+document.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
+let AC;function beep(f,d){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();const o=AC.createOscillator(),v=AC.createGain(),t=AC.currentTime;o.type='triangle';o.frequency.value=f;v.gain.setValueAtTime(.05,t);v.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(v);v.connect(AC.destination);o.start(t);o.stop(t+d+.02)}catch(e){}}
+addEventListener('resize',fit);start(true);fit();
+</script>
+</body>
+</html>
