@@ -56,8 +56,8 @@ const stream=(s,x)=>s.V.y+s.V.k*(x-5)+Math.sin(x*s.V.f+s.V.p)*s.V.w;
 const offV=(s,p)=>{let d=99;for(let x=Math.max(-1,p.x-2.5);x<=Math.min(11,p.x+2.5);x+=.25)d=Math.min(d,Math.hypot(p.x-x,p.y-stream(s,x)));return d};
 function wet(s,a,b){if(!s.V)return[];const m=s.Q||(s.Q={}),k=a*99+b;if(m[k])return m[k];const A=s.T[a],B=s.T[b],o=[];let from=-1;for(let i=0;i<=80;i++){const z=i/80,w=offV(s,{x:A.x+(B.x-A.x)*z,y:A.y+(B.y-A.y)*z})<WIDE;if(w&&from<0)from=z;if(!w&&from>=0){o.push([from,z]);from=-1}}return m[k]=o}
 const ready=(s,a,b)=>!wet(s,a,b).length||(s.B[rk(a,b)]||0)>=1;
-// 山坡：往山頂走變慢，下山變快
-const slope=(s,x,y,dx,dy)=>{for(const h of s.M){const a=h.x-x,b=h.y-y;if(a*a+b*b<h.r*h.r)return a*dx+b*dy>0?.45:1.25}return 1};
+// 山坡：往山頂走變慢，下山跟平地一樣
+const slope=(s,x,y,dx,dy)=>{for(const h of s.M){const a=h.x-x,b=h.y-y;if(a*a+b*b<h.r*h.r)return a*dx+b*dy>0?.45:1}return 1};
 const hilly=(s,a,b)=>s.M.some(h=>off(h,s.T[a],s.T[b])<h.r*.8);
 const outs=(s,a)=>s.L.filter(l=>l.a===a);
 function cut(s,a,b){s.L=s.L.filter(l=>l.a!==a||l.b!==b)}
@@ -142,7 +142,7 @@ if(!S.pace){for(const k in S.best)S.best[k]=Math.round(S.best[k]/PACE*10)/10;S.p
 const save=()=>{try{localStorage.setItem('gongta-v1',JSON.stringify(S))}catch(e){}};
 let bank=0,s,going,paused,ai,fx=[],drag=null,slice=null,over=false,shown=0;
 const clock=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
-const TIPS={1:'按住藍塔，劃到灰塔再放開',2:'10 級變營地可劃 2 條線，30 級變城堡可劃 3 條',3:'新兵種騎兵：跑得最快，適合搶塔',4:'在空地劃過自己的線，就能切斷它',5:'劃到自己的塔是送援軍，幫它升級',6:'新兵種坦克：走得慢，一台抵三個兵，攻塔更痛',7:'沒在出兵的塔會自己慢慢升級',8:'線不能穿過水池和別座塔',9:'敵人不只一家，他們也會互打',10:'山坡：上坡走得慢，下坡走得快',12:'第一次劃過河要花 5 秒搭橋，搭好兩邊都能走'};
+const TIPS={1:'按住藍塔，劃到灰塔再放開',2:'10 級變營地可劃 2 條線，30 級變城堡可劃 3 條',3:'新兵種騎兵：跑得最快，適合搶塔',4:'在空地劃過自己的線，就能切斷它',5:'劃到自己的塔是送援軍，幫它升級',6:'新兵種坦克：走得慢，一台抵三個兵，攻塔更痛',7:'沒在出兵的塔會自己慢慢升級',8:'線不能穿過水池和別座塔',9:'敵人不只一家，他們也會互打',10:'山坡：上坡會變慢，下坡恢復原本速度',12:'第一次劃過河要花 5 秒搭橋，搭好兩邊都能走'};
 const tip=t=>{if($('tip').textContent!==t)$('tip').textContent=t};
 function start(){s=level(S.lv);going=paused=over=false;bank=0;fx=[];drag=slice=null;const f=foe(S.lv);ai=[2,3,4].map((o,i)=>({o,wait:f.gap*(.6+i*.25)}));$('ov').hidden=true;$('pz').textContent='暫停';$('pz').disabled=true;
  $('lv').textContent=`第 ${S.lv} 關 ▾`;$('prev').disabled=S.lv<2;$('next').disabled=S.lv>=LAST;tip(TIPS[S.lv]||(S.best[S.lv]?`最快紀錄 ${clock(S.best[S.lv])}`:'劃出第一條線就開始'));save()}
