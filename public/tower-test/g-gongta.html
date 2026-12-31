@@ -25,18 +25,17 @@ button:disabled{opacity:.45;cursor:default}button:focus-visible{outline:3px soli
 #ov b{font-size:28px}#ov button{background:var(--go);color:#fff;box-shadow:none;min-width:150px}#ov #o2{background:#ffffff2e}
 #menu{position:fixed;inset:0;z-index:3;background:#f4fbe9;color:var(--ink);padding:calc(8px + env(safe-area-inset-top,0px)) 12px calc(10px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:10px;max-width:560px;margin:0 auto}
 #menu b{font-size:17px}#menu .row b{flex:1;text-align:center}
-#looks{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}#looks button{padding:4px 0 6px;font-size:13px;line-height:1.3}#looks canvas{display:block;width:100%;height:72px}
 #menu button[aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--go)}
 #grid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(6,minmax(0,64px));gap:6px}#grid button{min-height:0;padding:0;line-height:1.15;font-size:17px}#grid small{display:block;font-size:11px;font-weight:400;min-height:13px}
 </style>
 </head>
 <body>
 <main>
-<div class="row"><button type="button" id="prev" aria-label="上一關">◀</button><button type="button" id="lv" aria-label="選關與塔的造型"></button><button type="button" id="pz">暫停</button><button type="button" id="re">重來</button><button type="button" id="next" aria-label="下一關">▶</button></div>
+<div class="row"><button type="button" id="prev" aria-label="上一關">◀</button><button type="button" id="lv" aria-label="選關"></button><button type="button" id="pz">暫停</button><button type="button" id="re">重來</button><button type="button" id="next" aria-label="下一關">▶</button></div>
 <div id="tip" role="status"></div>
 <div id="area"><canvas id="cv" aria-label="戰場。從藍色的塔按住，劃到另一座塔放開就會出兵；在空地劃過自己的線可以切斷"></canvas><div id="ov" hidden><b id="oh"></b><span id="ot"></span><button type="button" id="on"></button><button type="button" id="o2">再玩一次</button></div></div>
 </main>
-<div id="menu" role="dialog" aria-label="選關與塔的造型" hidden><b>塔的造型</b><div id="looks"></div><div class="row"><button type="button" id="mp" aria-label="前 30 關">◀</button><b id="mt"></b><button type="button" id="mn" aria-label="後 30 關">▶</button></div><div id="grid"></div><button type="button" id="mx">關閉</button></div>
+<div id="menu" role="dialog" aria-label="選關" hidden><div class="row"><button type="button" id="mp" aria-label="前 30 關">◀</button><b id="mt"></b><button type="button" id="mn" aria-label="後 30 關">▶</button></div><div id="grid"></div><button type="button" id="mx">關閉</button></div>
 <script>
 /*ENGINE*/
 // 規則核心：不碰畫面，之後要做連線可以直接搬去用。場地寬 10、高 15
@@ -52,7 +51,7 @@ function off(p,a,b){const dx=b.x-a.x,dy=b.y-a.y,t=Math.max(0,Math.min(1,((p.x-a.
 const path=(s,a,b)=>a!==b&&!s.T.some((t,i)=>i!==a&&i!==b&&off(t,s.T[a],s.T[b])<RT)&&!s.R.some(r=>off(r,s.T[a],s.T[b])<r.r);
 const open=(s,a,b)=>(s.O||(s.O={}))[a*99+b]??=path(s,a,b);
 // 河：一條彎彎的線 V，寬 WIDE。wet 是這條路泡在水裡的幾段（比例），第一次走要先搭橋，搭好後兩邊都能走
-const WIDE=.46,BUILD=5,rk=(a,b)=>a<b?a*99+b:b*99+a;
+const WIDE=.46,BUILD=2.75,rk=(a,b)=>a<b?a*99+b:b*99+a;
 const stream=(s,x)=>s.V.y+s.V.k*(x-5)+Math.sin(x*s.V.f+s.V.p)*s.V.w;
 const offV=(s,p)=>{let d=99;for(let x=Math.max(-1,p.x-2.5);x<=Math.min(11,p.x+2.5);x+=.25)d=Math.min(d,Math.hypot(p.x-x,p.y-stream(s,x)));return d};
 function wet(s,a,b){if(!s.V)return[];const m=s.Q||(s.Q={}),k=a*99+b;if(m[k])return m[k];const A=s.T[a],B=s.T[b],o=[];let from=-1;for(let i=0;i<=80;i++){const z=i/80,w=offV(s,{x:A.x+(B.x-A.x)*z,y:A.y+(B.y-A.y)*z})<WIDE;if(w&&from<0)from=z;if(!w&&from>=0){o.push([from,z]);from=-1}}return m[k]=o}
@@ -134,27 +133,29 @@ function level(l,seed=SEEDS[l]||0){const mk=(x,y,o,n,k=0)=>({x,y,o,n,k}),s={t:0,
  if(l===3)me.k=1;if(l===6)me.k=2;
  s.O=s.Q=null;return s}
 /*END*/
+// 步調：畫面上的一秒，遊戲裡只走 0.55 秒。規則和難度不變，只是全部放慢
+const PACE=.55;
 const $=id=>document.getElementById(id);
-let S={lv:1,top:1,look:0,best:{}};try{const o=JSON.parse(localStorage.getItem('gongta-v1'));if(o)S={...S,...o}}catch(e){}
-S.lv=Math.max(1,Math.min(LAST,S.lv|0||1));S.look=Math.max(0,Math.min(3,S.look|0));
+let S={lv:1,top:1,best:{}};try{const o=JSON.parse(localStorage.getItem('gongta-v1'));if(o)S={...S,...o}}catch(e){}
+S.lv=Math.max(1,Math.min(LAST,S.lv|0||1));
+if(!S.pace){for(const k in S.best)S.best[k]=Math.round(S.best[k]/PACE*10)/10;S.pace=1} // 舊紀錄換算成現在的步調
 const save=()=>{try{localStorage.setItem('gongta-v1',JSON.stringify(S))}catch(e){}};
 let s,going,paused,ai,fx=[],drag=null,slice=null,over=false,shown=0;
 const clock=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
-const TIPS={1:'按住藍塔，劃到灰塔再放開',2:'塔到 10 級可以劃 2 條線，30 級可以劃 3 條',3:'新兵種騎兵：跑得最快，適合搶塔',4:'在空地劃過自己的線，就能切斷它',5:'劃到自己的塔是送援軍，幫它升級',6:'新兵種坦克：走得慢，一台抵三個兵，攻塔更痛',7:'沒在出兵的塔會自己慢慢升級',8:'線不能穿過水池和別座塔',9:'敵人不只一家，他們也會互打',10:'山坡：上坡走得慢，下坡走得快',12:'第一次劃過河要花 5 秒搭橋，搭好兩邊都能走'};
+const TIPS={1:'按住藍塔，劃到灰塔再放開',2:'10 級變營地可劃 2 條線，30 級變城堡可劃 3 條',3:'新兵種騎兵：跑得最快，適合搶塔',4:'在空地劃過自己的線，就能切斷它',5:'劃到自己的塔是送援軍，幫它升級',6:'新兵種坦克：走得慢，一台抵三個兵，攻塔更痛',7:'沒在出兵的塔會自己慢慢升級',8:'線不能穿過水池和別座塔',9:'敵人不只一家，他們也會互打',10:'山坡：上坡走得慢，下坡走得快',12:'第一次劃過河要花 5 秒搭橋，搭好兩邊都能走'};
 const tip=t=>{if($('tip').textContent!==t)$('tip').textContent=t};
 function start(){s=level(S.lv);going=paused=over=false;fx=[];drag=slice=null;const f=foe(S.lv);ai=[2,3,4].map((o,i)=>({o,wait:f.gap*(.6+i*.25)}));$('ov').hidden=true;$('pz').textContent='暫停';$('pz').disabled=true;
  $('lv').textContent=`第 ${S.lv} 關 ▾`;$('prev').disabled=S.lv<2;$('next').disabled=S.lv>=LAST;tip(TIPS[S.lv]||(S.best[S.lv]?`最快紀錄 ${clock(S.best[S.lv])}`:'劃出第一條線就開始'));save()}
 function finish(){over=true;const win=s.end===1;$('pz').disabled=true;drag=slice=null;
- if(win){const b=S.best[S.lv],rec=!b||s.t<b;if(rec)S.best[S.lv]=Math.round(s.t*10)/10;S.top=Math.max(S.top,Math.min(LAST,S.lv+1));$('oh').textContent=S.lv===LAST?'全部破關！':'全部攻下！';$('ot').textContent=`用了 ${clock(s.t)}`+(b?(rec?'，新紀錄！':`　最快 ${clock(b)}`):'');$('on').textContent=S.lv===LAST?'從第 1 關再玩':'下一關'}
- else{$('oh').textContent='塔都被佔走了';$('ot').textContent=`撐了 ${clock(s.t)}`;$('on').textContent='再試一次'}
+ if(win){const b=S.best[S.lv],now=s.t/PACE,rec=!b||now<b;if(rec)S.best[S.lv]=Math.round(now*10)/10;S.top=Math.max(S.top,Math.min(LAST,S.lv+1));$('oh').textContent=S.lv===LAST?'全部破關！':'全部攻下！';$('ot').textContent=`用了 ${clock(now)}`+(b?(rec?'，新紀錄！':`　最快 ${clock(b)}`):'');$('on').textContent=S.lv===LAST?'從第 1 關再玩':'下一關'}
+ else{$('oh').textContent='塔都被佔走了';$('ot').textContent=`撐了 ${clock(s.t/PACE)}`;$('on').textContent='再試一次'}
  $('o2').hidden=!win;save();beep(win?880:150,.3);const me=s;setTimeout(()=>{if(s===me)$('ov').hidden=false},700)}
 const goto=l=>{S.lv=Math.max(1,Math.min(LAST,l));start()};
 function pause(p){if(!going||over||paused===p)return;paused=p;drag=slice=null;$('pz').textContent=p?'繼續':'暫停';$('ov').hidden=!p;if(p){$('oh').textContent='暫停中';$('ot').textContent='';$('on').textContent='繼續';$('o2').hidden=true}}
-// 選關與換造型
+// 選關
 let page=0;
 function menu(){$('mt').textContent=`${LAND[page][0]}　${page*30+1}～${page*30+30} 關`;$('mp').disabled=!page;$('mn').disabled=page>8;
- $('grid').replaceChildren(...Array.from({length:30},(_,i)=>{const l=page*30+i+1,b=document.createElement('button'),z=document.createElement('small');b.type='button';b.append(String(l));z.textContent=S.best[l]?'✓ '+clock(S.best[l]):'';b.append(z);b.setAttribute('aria-pressed',l===S.lv);b.onclick=()=>{$('menu').hidden=true;goto(l)};return b}));
- $('looks').replaceChildren(...LOOK.map(([id,name],i)=>{const b=document.createElement('button'),c=document.createElement('canvas');b.type='button';c.width=240;c.height=216;const g=c.getContext('2d');g.translate(120,176);g.scale(68,68);STYLE[id](g,COL[1],0,2);b.append(c,name);b.setAttribute('aria-pressed',i===S.look);b.onclick=()=>{S.look=i;art.clear();save();menu()};return b}))}
+ $('grid').replaceChildren(...Array.from({length:30},(_,i)=>{const l=page*30+i+1,b=document.createElement('button'),z=document.createElement('small');b.type='button';b.append(String(l));z.textContent=S.best[l]?'✓ '+clock(S.best[l]):'';b.append(z);b.setAttribute('aria-pressed',l===S.lv);b.onclick=()=>{$('menu').hidden=true;goto(l)};return b}))}
 $('lv').onclick=()=>{pause(true);page=Math.floor((S.lv-1)/30);menu();$('menu').hidden=false};$('mx').onclick=()=>{$('menu').hidden=true;pause(false)};
 $('mp').onclick=()=>{page--;menu()};$('mn').onclick=()=>{page++;menu()};
 $('pz').onclick=()=>pause(!paused);$('re').onclick=()=>start();$('o2').onclick=()=>start();$('prev').onclick=()=>goto(S.lv-1);$('next').onclick=()=>goto(S.lv+1);
@@ -233,21 +234,16 @@ camp(g,c,k,lv){pad(g,c);const z=.86+lv*.08;g.save();g.scale(z,z);
  if(k===2){if(lv>1){wall(g,.46,-.3,.11,.95,'#c9ccd4');g.fillStyle=c[0];g.fillRect(.36,-1.16,.2,.13)}if(lv>2){wall(g,.18,-.3,.11,1.1,'#c9ccd4');g.fillStyle=c[0];g.fillRect(.08,-1.3,.2,.13)}
   wall(g,0,.12,.64,.62,side(g,.64,'#eef0f4','#d5d8df','#a7abb8'));blob(g,c[0],g=>{g.moveTo(-.7,-.46);for(let i=0;i<3;i++){g.lineTo(-.7+i*.467,-.86);g.lineTo(-.7+(i+1)*.467,-.5)}g.lineTo(.7,-.44);g.closePath()});
   blob(g,'#5a5d6b',g=>g.roundRect(-.34,-.26,.68,.38,.04),.05);for(let i=0;i<3;i++)lineTo(g,'#7e8292',.03,-.3,-.17+i*.1,.3,-.17+i*.1)}g.restore()},
-// 中式城樓：紅牆飛簷，一級一層
-gate(g,c,k,lv){pad(g,c);wall(g,0,.1,.6,.5,side(g,.6,'#f1eee6','#d3cdbf','#9f998b'));teeth(g,0,-.38,.66,5,side(g,.6,'#f1eee6','#d3cdbf','#9f998b'),.1);
- blob(g,'#4a3226',g=>{g.moveTo(-.17,.1);g.lineTo(-.17,-.08);g.arc(0,-.08,.17,Math.PI,0);g.lineTo(.17,.1);g.closePath()},.05);
- let y=-.42;for(let i=0;i<lv;i++){const w=.46-i*.08;wall(g,0,y,w,.34,side(g,w,'#e2665a','#c9443b','#8f2b27'));for(const x of[-.55,0,.55]){g.fillStyle='#ffe3a0';g.fillRect(x*w-.055,y-.25,.11,.15)}y-=.3;
-  const e=w+.26;blob(g,c[0],g=>{g.moveTo(-e,y-.12);g.quadraticCurveTo(-e+.12,y+.03,-e+.24,y+.03);g.lineTo(e-.24,y+.03);g.quadraticCurveTo(e-.12,y+.03,e,y-.12);g.quadraticCurveTo(w*.75,y-.12,w*.62,y-.24);g.lineTo(-w*.62,y-.24);g.quadraticCurveTo(-w*.75,y-.12,-e,y-.12);g.closePath()},.05);g.fillStyle='#f6cf57';g.fillRect(-w*.62,y-.27,w*1.24,.06);y-=.24}
- blob(g,'#f6cf57',g=>g.arc(0,y-.06,.09,0,7),.05)},
 // 蘑菇屋
 shroom(g,c,k,lv){pad(g,c);const one=(x,y,s,win)=>{g.save();g.translate(x,y);g.scale(s,s);blob(g,side(g,.4,'#fffaf0','#f7e8cd','#d9bf97'),g=>{g.moveTo(-.32,.1);g.quadraticCurveTo(-.22,-.3,-.28,-.7);g.lineTo(.28,-.7);g.quadraticCurveTo(.22,-.3,.32,.1);g.quadraticCurveTo(0,.2,-.32,.1);g.closePath()});
   blob(g,c[0],g=>{g.moveTo(-.78,-.56);g.bezierCurveTo(-.74,-1.4,.74,-1.4,.78,-.56);g.quadraticCurveTo(0,-.36,-.78,-.56);g.closePath()});g.fillStyle='#ffffffe0';for(const[a,b,r]of[[-.42,-.8,.13],[.02,-1.02,.15],[.44,-.76,.11],[-.05,-.64,.08]]){g.beginPath();g.ellipse(a,b,r,r*.8,0,0,7);g.fill()}
   if(win)blob(g,'#7a4d2c',g=>{g.moveTo(-.13,.13);g.lineTo(-.13,-.16);g.arc(0,-.16,.13,Math.PI,0);g.lineTo(.13,.13);g.closePath()},.05);g.restore()};
  if(lv>2)one(-.5,-.04,.62);if(lv>1)one(.52,-.02,.62);one(0,.06,.9+lv*.09,1)}};
 const TW=2.4,TH=3.5,BASE=2.85; // 塔的圖：寬、高、塔底中心的位置
-const LOOK=[['castle','石頭城堡'],['camp','兵種營地'],['gate','中式城樓'],['shroom','蘑菇屋']];
+// 塔會隨等級變身：1～9 級蘑菇屋，10 級營地（依兵種不同），30 級城堡
+const LOOK=['shroom','camp','castle'];
 function badge(g,c,k){g.fillStyle='#fff';g.beginPath();g.arc(0,0,.32,0,7);g.fill();g.fillStyle=c[1];g.beginPath();g.arc(0,0,.27,0,7);g.fill();g.fillStyle='#fff';g.scale(.18,.18);ICON[k](g)}
-function tower(o,k,lv){return pic(`t${o}${k}${lv}`,TW,TH,g=>{g.translate(TW/2,BASE);STYLE[LOOK[S.look][0]](g,COL[o],k,lv);if(LOOK[S.look][0]!=='camp'){g.translate(.8,.02);badge(g,COL[o],k)}})}
+function tower(o,k,lv){return pic(`t${o}${k}${lv}`,TW,TH,g=>{g.translate(TW/2,BASE);STYLE[LOOK[lv-1]](g,COL[o],k,lv===1?1:lv);g.translate(.8,.02);badge(g,COL[o],k)})}
 const UW=1.7;
 function troop(o,k,f){return pic(`u${o}${k}${f}`,UW,UW,g=>{const r=TSZ[k];g.translate(UW/2,UW/2);g.fillStyle='#0a2a1440';g.beginPath();g.ellipse(0,r*.84,r*(k?.9:.5),r*.2,0,0,7);g.fill();g.scale(r,r);TROOP[k](g,COL[o],f)})}
 // 地形：天地兩色、草色、點綴、障礙（岸、面、亮面）
@@ -286,7 +282,7 @@ const lift=(px,py)=>{for(const h of s.M){const d=Math.hypot(px-h.x,py-h.y);if(d<
 const trail=(a,b)=>{const n=s.M.length?Math.max(1,Math.ceil(far(a,b)/.22)):1,o=[];for(let i=0;i<=n;i++){const p=a.x+(b.x-a.x)*i/n,q=a.y+(b.y-a.y)*i/n;o.push({x:p,y:q-lift(p,q)})}return o};
 function road(a,b,o,al,bad){if(far(a,b)<.1)return;const c=COL[o],w=trail(a,b).map(P);x.save();x.globalAlpha=al;x.lineCap=x.lineJoin='round';x.beginPath();w.forEach((p,i)=>x[i?'lineTo':'moveTo'](...p));
  x.strokeStyle='#ffffffc0';x.lineWidth=u*.5;x.stroke();x.strokeStyle=bad?'#8b8f88':c[2];x.lineWidth=u*.36;x.stroke();
- if(!bad){x.strokeStyle=c[0];x.lineWidth=u*.07;x.beginPath();const g=u*.62;let d=(performance.now()/1000*u*.7)%g;for(let i=1;i<w.length;i++){const[p,q]=w[i-1],[m,n]=w[i],L=Math.hypot(m-p,n-q),cx=(m-p)/L,cy=(n-q)/L;for(;d<L;d+=g)for(const k of[-1,1]){x.moveTo(p+cx*(d+u*.05),q+cy*(d+u*.05));x.lineTo(p+cx*(d-u*.07)-cy*k*u*.1,q+cy*(d-u*.07)+cx*k*u*.1)}d-=L}x.stroke()}x.restore()}
+ if(!bad){x.strokeStyle=c[0];x.lineWidth=u*.07;x.beginPath();const g=u*.62;let d=(performance.now()/1000*u*.4)%g;for(let i=1;i<w.length;i++){const[p,q]=w[i-1],[m,n]=w[i],L=Math.hypot(m-p,n-q),cx=(m-p)/L,cy=(n-q)/L;for(;d<L;d+=g)for(const k of[-1,1]){x.moveTo(p+cx*(d+u*.05),q+cy*(d+u*.05));x.lineTo(p+cx*(d-u*.07)-cy*k*u*.1,q+cy*(d-u*.07)+cx*k*u*.1)}d-=L}x.stroke()}x.restore()}
 // 橋：一片一片往前鋪，搭好就一直留著
 function bridge(k){const a=Math.floor(k/99),b=k%99,A=s.T[a],B=s.T[b],z=Math.min(1,s.B[k]),L=far(A,B),l=s.L.find(l=>l.a===b&&l.b===a),back=l&&!s.L.some(l=>l.a===a&&l.b===b);
  for(const[f,g]of wet(s,a,b)){const[p,q]=P({x:A.x+(B.x-A.x)*f,y:A.y+(B.y-A.y)*f}),w=(g-f)*L*u,n=Math.max(3,Math.round(w/(u*.17)));x.save();x.translate(p,q);x.rotate(Math.atan2(B.y-A.y,B.x-A.x));x.fillStyle='#0a2a1440';x.fillRect(-u*.1,-u*.2,(w+u*.2)*(z<1?0:1),u*.58);
@@ -340,7 +336,7 @@ let AC;function beep(f,d){try{AC=AC||new(window.AudioContext||window.webkitAudio
 
 let prev=0,bank=0;
 function frame(t){const dt=Math.min(.1,Math.max(0,t-prev)/1000);prev=t;
- if(going&&!paused&&!over&&!reading()){bank+=dt;const f=foe(S.lv);while(bank>=DT&&!over){bank-=DT;
+ if(going&&!paused&&!over&&!reading()){bank+=dt*PACE;const f=foe(S.lv);while(bank>=DT&&!over){bank-=DT;
    for(const a of ai){a.wait-=DT;if(a.wait<=0){a.wait=f.gap*(.75+Math.random()*.5);think(s,a.o,f.jit,Math.random)}}
    for(const e of step(s)){if(e.e==='hit')fx.push({x:e.x,y:e.y-lift(e.x,e.y),t});else if(e.e==='bridge'){if(e.o===1)beep(560,.12)}else{fx.push({i:e.i,t});if(e.o===1)beep(740,.14);else if(e.was===1)beep(190,.2)}}
    if(s.end)finish()}}
