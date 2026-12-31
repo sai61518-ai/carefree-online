@@ -80,6 +80,8 @@ window.NetUI=(box,o)=>{
  const reset=()=>{ui.r=null;ui.line="";ui.sent=false;ask=""};
  // 即時遊戲：送出自己的畫面、對手太久沒消息時請中間站判定
  ui.live=m=>ui.full()&&ui.line==="on"&&room.send({t:"live",round:ui.r.round,...m});
+ // 整場在中間站計算的遊戲：送出一個動作
+ ui.cmd=m=>ui.full()&&ui.line==="on"&&room.send({t:"cmd",round:ui.r.round,...m});
  ui.claim=()=>ui.r&&room.send({t:"claim",round:ui.r.round});
  const room=Net.open(o.game,{
   onLive(m){if(ui.r&&m.round===ui.r.round)o.onLive?.(m)},
