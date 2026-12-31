@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>方塊對戰</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{color-scheme:light;--paper:#f4e8cd;--ink:#43200a;--red:#c7361c;--gold:#f0c35a;--well:#14302c;--dim:#7a5a3c}
+*{box-sizing:border-box;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;font-size:16px;line-height:1.5;
+padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);
+--nh-bg:#fffdf5;--nh-ink:var(--ink);--nh-go:var(--red);--nh-on:#fff}
+main{max-width:520px;margin:0 auto;padding:10px 12px 28px}
+h1{font-size:22px;margin:0;flex:1}
+.top{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+button{font:inherit;font-weight:700;border:0;border-radius:10px;min-height:44px;padding:0 16px;background:var(--gold);color:var(--ink);cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid #2563c9;outline-offset:2px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:12px;background:#e3d2ab;margin-bottom:10px}
+.tabs button{background:none;font-weight:500}.tabs button[aria-pressed=true]{background:#fffdf5;font-weight:700}
+#line{display:flex;align-items:center;gap:8px;min-height:44px}
+#tx{flex:1;font-weight:700;font-size:15px;line-height:1.3}
+#line button{padding:0 12px;font-size:14px;flex:none}
+#area{display:flex;gap:10px;justify-content:center;align-items:flex-start}
+#wrap{position:relative;flex:none}
+canvas{display:block}
+#cv{border-radius:6px;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#ov{position:absolute;inset:0;border-radius:6px;background:#0d211ed9;color:#fff8e6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:10px}
+#ov b{font-size:24px;line-height:1.3}#ov span{font-size:14px}#ov b.big{font-size:72px;font-variant-numeric:tabular-nums}
+#side{flex:none;font-size:13px;color:var(--dim)}
+#side>div{margin-bottom:8px}#side canvas{border-radius:6px}
+#side strong{color:var(--ink);font-size:17px;font-variant-numeric:tabular-nums}
+#hold{display:block;padding:0;min-height:0;background:none;font-weight:400;font-size:13px;color:var(--dim);text-align:left;touch-action:none}
+#on{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pad{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:10px}
+#pad button{height:62px;padding:0;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12px;line-height:1.2;background:#fffdf5;box-shadow:inset 0 0 0 1px #43200a2e}
+#pad button svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+#pad button.go{background:var(--red);color:#fff;box-shadow:none}
+#pad button:active{background:var(--gold);color:var(--ink)}
+#netbox{margin-bottom:10px}#below #netbox{margin:14px 0 0}
+.how{margin-top:16px;font-size:14px;line-height:1.7}.how summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:pointer}
+.how ul{margin:0;padding-left:20px}
+body.play .top,body.play .tabs,body.play .how{display:none}
+</style>
+<script src="net-config.js"></script>
+<script src="net.js"></script>
+<script src="net-ui.js"></script>
+</head>
+<body>
+<main>
+<div class="top"><h1>方塊對戰</h1><span id="q"></span></div>
+<div class="tabs"><button type="button" id="t1" aria-pressed="true">單人練習</button><button type="button" id="t2" aria-pressed="false">連線對戰</button></div>
+<div id="above"><div id="netbox" hidden></div></div>
+<div id="game">
+<div id="line"><span id="tx" role="status"></span><button type="button" id="ps">暫停</button><button type="button" id="snd"></button></div>
+<div id="area">
+<div id="wrap"><canvas id="cv" aria-label="你的盤面"></canvas><div id="ov"><b id="oh"></b><span id="os"></span><button type="button" id="og"></button></div></div>
+<div id="side">
+<div id="opp" hidden><div id="on"></div><canvas id="oc" aria-label="對手的盤面"></canvas></div>
+<div>下一個<canvas id="nx"></canvas></div>
+<button type="button" id="hold" aria-label="保留這個方塊">保留（點這裡）<canvas id="hc"></canvas></button>
+<div id="st" style="margin-top:8px"></div>
+</div>
+</div>
+<div id="pad">
+<button type="button" data-k="l"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>左</button>
+<button type="button" data-k="r"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>右</button>
+<button type="button" data-k="d"><svg viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></svg>加速</button>
+<button type="button" data-k="h"><svg viewBox="0 0 24 24"><path d="M12 3v11M7 10l5 5 5-5M5 20h14"/></svg>到底</button>
+<button type="button" data-k="t" class="go"><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.5-5.4M17 2.5v4.6h-4.6"/></svg>旋轉</button>
+</div>
+</div>
+<div id="below"></div>
+<details class="how"><summary>規則和操作</summary><ul>
+<li>排滿一整行就會消掉，方塊疊到頂就輸了。</li>
+<li>連線對戰一次消 2、3、4 行，會送 1、2、4 行灰色方塊給對手。連續消行從第 3 次起，每次再多送 1 行。</li>
+<li>盤面左邊的紅條是對手送來、還沒進來的行數。先消行可以抵銷；沒消到，就會從下面長出來。</li>
+<li>除了按鈕，也可以在盤面上點一下旋轉、左右滑移動、往下快滑直接到底。</li>
+<li>用電腦玩：方向鍵移動，上鍵旋轉，空白鍵到底，C 鍵保留。</li>
+</ul></details>
+</main>
+<script>
+const $=id=>document.getElementById(id),W=10,H=22,HID=2; // 上面兩行看不到
+const COL=['','#4fb3bf','#f0c35a','#9a6fc0','#7fb350','#dd5139','#4c7fc4','#e98b3a','#8d9490'];
+// 七種方塊：在 4×4 或 3×3 格子裡的位置
+const BASE=[null,[4,[0,1],[1,1],[2,1],[3,1]],[2,[0,0],[1,0],[0,1],[1,1]],[3,[1,0],[0,1],[1,1],[2,1]],[3,[1,0],[2,0],[0,1],[1,1]],[3,[0,0],[1,0],[1,1],[2,1]],[3,[0,0],[0,1],[1,1],[2,1]],[3,[2,0],[0,1],[1,1],[2,1]]];
+const SHAPE=BASE.map(s=>{if(!s)return null;const[n,...c]=s,r=[c];for(let i=0;i<3;i++)r.push(r[i].map(([x,y])=>[n-1-y,x]));return r});
+const KICK=[[0,0],[-1,0],[1,0],[0,-1],[-1,-1],[1,-1],[-2,0],[2,0],[0,-2]];
+let cfg={sound:true,best:0,w:0,l:0,last:0};
+try{cfg={...cfg,...JSON.parse(localStorage.getItem('fangkuai-v1')||'{}')}}catch(e){}
+const save=()=>{try{localStorage.setItem('fangkuai-v1',JSON.stringify(cfg))}catch(e){}};
+let mode='solo',g=null,NU=null,foe=null,cell=20,small=8;
+
+/* ---------- 規則 ---------- */
+// 同一個 seed 出塊順序相同，兩邊拿到的方塊一樣
+function order(seed){let a=seed>>>0;const q=[];const rnd=()=>{a=(a+0x6D2B79F5)|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+ return i=>{while(q.length<=i){const b=[1,2,3,4,5,6,7];for(let k=6;k>0;k--){const j=Math.floor(rnd()*(k+1));[b[k],b[j]]=[b[j],b[k]]}q.push(...b)}return q[i]}}
+function fresh(seed){return{seed,at:order(seed),b:Array.from({length:H},()=>Array(W).fill(0)),i:0,p:null,hold:0,held:false,lines:0,combo:0,sent:0,taken:0,inc:0,time:0,fall:0,lock:0,moves:0,on:false,count:0,dead:false,over:null,flash:0}}
+const cells=p=>SHAPE[p.k][p.r].map(([x,y])=>[x+p.x,y+p.y]);
+const fits=p=>cells(p).every(([x,y])=>x>=0&&x<W&&y<H&&(y<0||!g.b[y][x]));
+function spawn(k){if(!k)k=g.at(g.i++);const p={k,r:0,x:k===2?4:3,y:k===1?0:0};g.p=p;g.fall=0;g.lock=0;g.moves=0;if(!fits(p)){g.p=null;die()}}
+const pending=()=>Math.max(0,g.inc-g.taken);
+function moved(){if(g.moves<15){g.lock=0;g.moves++}}
+function shift(d){if(!live())return false;const p={...g.p,x:g.p.x+d};if(!fits(p))return false;g.p=p;moved();return true}
+function turn(){if(!live())return;const r=(g.p.r+1)%4;for(const[x,y]of KICK){const p={...g.p,r,x:g.p.x+x,y:g.p.y+y};if(fits(p)){g.p=p;moved();beep(420,.03);return}}}
+function down(){const p={...g.p,y:g.p.y+1};if(!fits(p))return false;g.p=p;g.fall=0;g.lock=0;return true}
+function hard(){if(!live())return;while(down());settle()}
+function keep(){if(!live()||g.held)return;const k=g.hold;g.hold=g.p.k;spawn(k);g.held=true}
+const ATK=[0,0,1,2,4];
+function settle(){
+ for(const[x,y]of cells(g.p))if(y>=0)g.b[y][x]=g.p.k;
+ g.p=null;g.held=false;
+ const left=g.b.filter(r=>r.some(c=>!c)),n=H-left.length;
+ if(n){while(left.length<H)left.unshift(Array(W).fill(0));g.b=left;g.lines+=n;g.combo++;g.flash=160;beep(480+n*90,.12);
+  if(mode==='net'){let a=ATK[n]+(g.combo>=3?g.combo-2:0);const c=Math.min(a,pending());g.taken+=c;g.sent+=a-c}}
+ else{g.combo=0;beep(200,.04);
+  const a=Math.min(6,pending());if(a){g.taken+=a;const hole=Math.floor(Math.random()*W);let lost=false;
+   for(let i=0;i<a;i++){if(g.b.shift().some(Boolean))lost=true;g.b.push(Array.from({length:W},(_,x)=>x===hole?0:8))}
+   beep(110,.15);if(lost)return die()}}
+ spawn();keepSave()}
+function die(){g.dead=true;g.p=null;
+ if(mode==='solo'){g.on=false;if(g.lines>cfg.best){cfg.best=g.lines;save();g.rec=true}beep(140,.4)}
+ else NU.act({a:'top'});
+ paint()}
+const live=()=>!!(g&&g.on&&g.p&&!g.dead&&!g.over&&!paused&&g.count<=0);
+// 練習每 10 行加速一次；對戰每 30 秒加速一次，才不會打太久
+const level=()=>1+(mode==='net'?Math.floor(g.time/30000):Math.floor(g.lines/10));
+const speed=()=>Math.max(60,850*Math.pow(.84,level()-1));
+
+/* ---------- 每一格畫面 ---------- */
+let paused=false,prev=0,hold={},sendT=0,quiet=0,lastSent='',claimT=0,deadT=0;
+function step(t){
+ requestAnimationFrame(step);const dt=Math.min(100,t-prev);prev=t;
+ if(!g||!g.on){return}
+ if(g.count>0&&!paused){const a=Math.ceil(g.count/1000);g.count-=dt;if(Math.ceil(g.count/1000)!==a){beep(g.count>0?500:760,.08);cover()}}
+ if(g.flash>0)g.flash-=dt;
+ if(live()){g.time+=dt;
+  for(const k of['l','r'])if(hold[k]!==undefined){hold[k]+=dt;while(hold[k]>170){hold[k]-=45;if(!shift(k==='l'?-1:1)){hold[k]=170;break}}}
+  g.fall+=dt;const v=hold.d!==undefined?Math.min(45,speed()):speed();
+  while(live()&&g.fall>=v){g.fall-=v;const f=g.fall;if(!down()){g.fall=0;break}g.fall=f}
+  if(live()&&!fits({...g.p,y:g.p.y+1})){g.lock+=dt;if(g.lock>=500||g.moves>=15)settle()}}
+ if(mode==='net'&&!g.over)wire(dt);
+ paint()}
+// 連線：每 0.12 秒最多送一次自己的盤面，沒變化也每秒報平安
+function wire(dt){
+ sendT+=dt;quiet+=dt;claimT+=dt;deadT+=dt;
+ if(sendT>=120){const p=g.p,m={b:g.b.slice(HID).map(r=>r.join('')).join(''),p:p?[p.k,p.r,p.x,p.y-HID]:null,s:Math.min(9999,g.sent),l:Math.min(9999,g.lines)},s=JSON.stringify(m);
+  if(s!==lastSent||sendT>=1000){if(NU.live(m)){lastSent=s;sendT=0}else sendT=120}}
+ if(g.dead&&deadT>1500){deadT=0;NU.act({a:'top'})}
+ const gone=quiet>4000&&NU.line==='on';if(gone!==!!g.gone){g.gone=gone;status()}
+ if(quiet>20500&&claimT>3000&&NU.line==='on'){claimT=0;NU.claim()}
+}
+
+/* ---------- 畫面 ---------- */
+const DPR=Math.min(3,devicePixelRatio||1);
+function size(c,w,h){const a=Math.round(w*DPR),b=Math.round(h*DPR);if(c.width!==a||c.height!==b){c.width=a;c.height=b;c.style.width=w+'px';c.style.height=h+'px'}const x=c.getContext('2d');x.setTransform(DPR,0,0,DPR,0,0);x.clearRect(0,0,w,h);return x}
+function tile(x,px,py,s,k,ghost){
+ if(ghost){x.strokeStyle=COL[k];x.globalAlpha=.65;x.lineWidth=1.5;x.strokeRect(px+1.5,py+1.5,s-3,s-3);x.globalAlpha=1;return}
+ x.fillStyle=COL[k];x.fillRect(px+.5,py+.5,s-1,s-1);
+ if(s<11)return;
+ x.fillStyle='#ffffff55';x.fillRect(px+.5,py+.5,s-1,s*.14);x.fillStyle='#00000030';x.fillRect(px+.5,py+s*.86,s-1,s*.14-.5);
+ if(k<8){x.fillStyle='#ffffff40';x.beginPath();x.arc(px+s/2,py+s/2,s*.17,0,7);x.fill()}}
+function well(x,s){x.fillStyle='#14302c';x.fillRect(0,0,W*s,20*s);if(s<11)return;x.strokeStyle='#ffffff10';x.lineWidth=1;x.beginPath();for(let i=1;i<W;i++){x.moveTo(i*s,0);x.lineTo(i*s,20*s)}for(let i=1;i<20;i++){x.moveTo(0,i*s);x.lineTo(W*s,i*s)}x.stroke()}
+function one(c,ks,w,row){const x=size(c,w,row*ks.length);x.fillStyle='#14302c';x.fillRect(0,0,w,row*ks.length);const s=Math.floor(Math.min(w/5,row/2.8));
+ ks.forEach((k,i)=>{if(!k)return;const q=SHAPE[k][0],xs=q.map(a=>a[0]),ys=q.map(a=>a[1]),cw=Math.max(...xs)+1,y0=Math.min(...ys),ch=Math.max(...ys)-y0+1;x.globalAlpha=c===$('hc')&&g.held?.4:1;for(const[a,b]of q)tile(x,(w-cw*s)/2+a*s,i*row+(row-ch*s)/2+(b-y0)*s,s,k);x.globalAlpha=1})}
+function paint(){
+ if(!g)return;const x=size($('cv'),W*cell,20*cell);well(x,cell);
+ for(let y=HID;y<H;y++)for(let i=0;i<W;i++)if(g.b[y][i])tile(x,i*cell,(y-HID)*cell,cell,g.b[y][i]);
+ if(g.p){let q={...g.p};while(fits({...q,y:q.y+1}))q.y++;
+  for(const[a,b]of cells(q))if(b>=HID)tile(x,a*cell,(b-HID)*cell,cell,g.p.k,true);
+  for(const[a,b]of cells(g.p))if(b>=HID)tile(x,a*cell,(b-HID)*cell,cell,g.p.k)}
+ if(g.flash>0){x.fillStyle='#fff';x.globalAlpha=g.flash/600;x.fillRect(0,0,W*cell,20*cell);x.globalAlpha=1}
+ const n=Math.min(20,pending());if(mode==='net'&&n){x.fillStyle='#ff4d2e';x.fillRect(0,(20-n)*cell,5,n*cell)}
+ const sw=side(),row=mode==='net'?34:44;
+ one($('nx'),[0,1,2].map(i=>g.at(g.i+i)),sw,row);one($('hc'),[g.hold],sw,row);
+ if(mode==='net'){const o=size($('oc'),W*small,20*small);well(o,small);
+  if(foe){for(let i=0;i<200;i++)if(foe.b[i]!=='0')tile(o,i%W*small,Math.floor(i/W)*small,small,+foe.b[i]);
+   if(foe.p)for(const[a,b]of SHAPE[foe.p[0]][foe.p[1]]){const c=a+foe.p[2],d=b+foe.p[3];if(d>=0)tile(o,c*small,d*small,small,foe.p[0])}}}
+ const s=mode==='net'?`消行 <strong>${g.lines}</strong><br>已送出 <strong>${g.sent}</strong>`:`消行 <strong>${g.lines}</strong><br>等級 <strong>${level()}</strong><br>最佳 <strong>${cfg.best}</strong>`;
+ if($('st').innerHTML!==s)$('st').innerHTML=s}
+const side=()=>mode==='net'?small*W:92;
+function fit(){
+ const w=Math.min(496,document.documentElement.clientWidth-24),play=document.body.classList.contains('play');
+ // 遊戲中讓盤面、按鈕剛好放進一個畫面
+ const h=innerHeight-(play?10:120)-44-72-16;
+ cell=Math.max(12,Math.min(30,Math.floor(h/20),Math.floor((w-10-(mode==='net'?80:92))/W)));
+ small=Math.max(7,Math.min(11,Math.floor((w-10-W*cell)/W),Math.floor((20*cell-240)/20)));paint()}
+function status(){
+ let t='';
+ if(mode==='solo')t=!g.on?'自己練習':paused?'暫停中':'';
+ else{t=NU?NU.status():'';if(!t&&g.over)t='這局結束';else if(!t)t=g.gone?'對手離開畫面，20 秒沒回來就算你贏':'對戰中'}
+ $('tx').textContent=t;$('ps').hidden=mode==='net'||!g.on;$('ps').textContent=paused?'繼續':'暫停';
+ $('snd').textContent=cfg.sound?'音效開':'音效關'}
+// 蓋在盤面上的字：開始、倒數、暫停、結果
+function cover(){
+ let h='',s='',b='',big=false;
+ if(mode==='solo'){
+  if(!g.on&&g.dead){h='疊到頂了';s=`消了 ${g.lines} 行${g.rec?'，新紀錄！':''}`;b='再玩一次'}
+  else if(!g.on){h='單人練習';s='先熟悉按鈕，再找朋友對戰';b='開始'}
+  else if(paused){h='暫停中';b='繼續'}
+ }else if(g.over){const me=g.over.w===NU.r?.you,y=g.over.why;h=me?'你贏了！':'你輸了';
+  s=y==='resign'?(me?'對手認輸':'你認輸了'):y==='away'?(me?'對手離開太久':'你離開太久'):me?'對手疊到頂了':'你疊到頂了';
+  b=NU.voted()?'等對手按再來一局':'再來一局'}
+ else if(g.dead){h='疊到頂了';s='等待結果…'}
+ if(!h&&g.on&&g.count>0){h=String(Math.ceil(g.count/1000));big=true;s=mode==='net'?'準備開始':''}
+ $('ov').hidden=!h;$('oh').textContent=h;$('oh').className=big?'big':'';$('os').textContent=s;$('os').hidden=!s;$('og').textContent=b;$('og').hidden=!b;$('og').disabled=mode==='net'&&!!g.over&&NU.voted()}
+function screen(){
+ const full=mode==='net'&&NU&&NU.full(),play=mode==='net'?full:g.on;
+ document.body.classList.toggle('play',!!play);$('game').hidden=mode==='net'&&!full;$('opp').hidden=mode!=='net';$('netbox').hidden=mode!=='net';
+ if(full)$('on').textContent=NU.nameOf(1-NU.r.you);
+ fit();status();cover()}
+
+/* ---------- 單人 ---------- */
+function solo(){g=fresh(1+Math.floor(Math.random()*2147483646));g.on=true;g.count=0;paused=false;spawn();screen();scrollTo(0,0)}
+$('og').onclick=()=>{if(mode==='net')NU.again();else if(paused){paused=false;status();cover()}else solo()};
+$('ps').onclick=()=>{paused=!paused;status();cover()};
+document.addEventListener('visibilitychange',()=>{hold={};if(document.hidden){if(mode==='solo'&&g.on)paused=true;else keepSave();status();cover()}});
+
+/* ---------- 連線 ---------- */
+// 重新整理或被系統關掉後能接回同一局
+function keepSave(){if(mode!=='net'||!g.on||g.over)return;const{seed,b,i,p,hold,held,lines,combo,sent,taken,inc,time,dead}=g;try{localStorage.setItem('fangkuai-net',JSON.stringify({seed,b,i,p,hold,held,lines,combo,sent,taken,inc,time,dead}))}catch(e){}}
+function begin(seed){
+ g=fresh(seed);foe=null;lastSent='';sendT=quiet=claimT=0;hold={};paused=false;
+ let s=null;try{s=JSON.parse(localStorage.getItem('fangkuai-net'))}catch(e){}
+ if(s&&s.seed===seed){Object.assign(g,s);if(g.p&&!fits(g.p))g.p=null}
+ g.on=true;g.count=3000;if(!g.p&&!g.dead)spawn();scrollTo(0,0)}
+function onRoom(r){
+ const s=r.state;
+ if(!NU.full()){g=fresh(1);foe=null;return screen()}
+ if(g.seed!==s.seed||!g.on)begin(s.seed);
+ if(s.over&&!g.over){g.over=s.over;g.count=0;hold={};
+  if(cfg.last!==s.seed){cfg.last=s.seed;s.over.w===r.you?cfg.w++:cfg.l++;save();beep(s.over.w===r.you?760:150,.4)}
+  try{localStorage.removeItem('fangkuai-net')}catch(e){}}
+ screen()}
+if(window.NetUI&&NetUI.on)NU=NetUI($('netbox'),{game:'fangkuai',title:'方塊對戰',page:'g-fangkuai.html',dot:i=>['#dd5139','#4c7fc4'][i],over:()=>!!NU?.r?.state.over,
+ place(full){const to=$(full?'below':'above');if($('netbox').parentNode!==to)to.append($('netbox'))},
+ onRoom,onLive(m){foe=m;quiet=0;if(m.s>g.inc)g.inc=m.s},onReset(){g=fresh(1);foe=null;screen()},onLine(){if(mode==='net')status()},onInvite(){pick('net')}});
+function pick(m){if(m===mode&&g)return;if(mode==='net'&&NU&&g)NU.pause();mode=m;paused=false;g=fresh(1);foe=null;$('t1').setAttribute('aria-pressed',m==='solo');$('t2').setAttribute('aria-pressed',m==='net');screen();if(m==='net')NU.enter()}
+$('t1').onclick=()=>pick('solo');$('t2').onclick=()=>pick('net');$('t2').hidden=!NU;
+
+/* ---------- 操作 ---------- */
+let AC;function beep(f,d){if(!cfg.sound)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();const o=AC.createOscillator(),v=AC.createGain(),t=AC.currentTime;o.type='triangle';o.frequency.value=f;v.gain.setValueAtTime(.05,t);v.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(v);v.connect(AC.destination);o.start(t);o.stop(t+d+.02)}catch(e){}}
+$('snd').onclick=()=>{cfg.sound=!cfg.sound;save();status()};
+function press(k){if(k==='l'||k==='r'){delete hold[k==='l'?'r':'l'];if(hold[k]===undefined){hold[k]=0;shift(k==='l'?-1:1)}}else if(k==='d'){if(hold.d===undefined){hold.d=0;if(live())down()}}else if(k==='t')turn();else if(k==='h')hard();else if(k==='c')keep()}
+const up=k=>{delete hold[k]};
+for(const b of document.querySelectorAll('#pad button')){const k=b.dataset.k;
+ b.onpointerdown=e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch(x){}press(k)};
+ b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>up(k);b.oncontextmenu=e=>e.preventDefault();
+ b.onclick=e=>{if(e.detail===0){press(k);up(k)}}}
+$('hold').onpointerdown=e=>{e.preventDefault();keep()};$('hold').onclick=e=>{if(e.detail===0)keep()};
+// iPhone 連點會放大畫面，這幾塊要自己擋掉
+for(const e of[$('pad'),$('cv'),$('hold')]){e.addEventListener('touchend',x=>x.preventDefault(),{passive:false});e.addEventListener('touchstart',x=>x.preventDefault(),{passive:false})}
+let sw=null;
+$('cv').onpointerdown=e=>{e.preventDefault();try{$('cv').setPointerCapture(e.pointerId)}catch(x){}sw={x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,t:e.timeStamp,m:false,p:g.p&&g.i}};
+$('cv').onpointermove=e=>{if(!sw)return;const step=Math.max(18,cell);
+ while(Math.abs(e.clientX-sw.x)>=step){const d=Math.sign(e.clientX-sw.x);sw.x+=d*step;sw.m=true;shift(d)}};
+$('cv').onpointerup=e=>{if(!sw)return;const dx=e.clientX-sw.x0,dy=e.clientY-sw.y0,ms=e.timeStamp-sw.t,s=sw;sw=null;
+ if(!s.m&&dy>45&&dy>Math.abs(dx)*1.5&&ms<400&&s.p===(g.p&&g.i))hard();else if(!s.m&&Math.hypot(dx,dy)<12&&ms<400)turn()};
+$('cv').onpointercancel=()=>{sw=null};
+const KEY={ArrowLeft:'l',ArrowRight:'r',ArrowDown:'d',ArrowUp:'t',' ':'h',c:'c',C:'c'};
+addEventListener('keydown',e=>{const k=KEY[e.key];if(!k||!live()||/INPUT|SELECT/.test(e.target.tagName))return;e.preventDefault();if(!e.repeat)press(k)});
+addEventListener('keyup',e=>{const k=KEY[e.key];if(k)up(k)});
+addEventListener('blur',()=>{hold={}});addEventListener('resize',fit);
+if(window.NetHelp&&NU)$('q').append(NetHelp('點上面的「連線對戰」。',['兩個人拿到的方塊順序一樣。','離開畫面超過 20 秒，這局就算輸。']));
+g=fresh(1);screen();if(NU&&NetUI.invited())pick('net');else if(NU&&Net.saved('fangkuai'))pick('net');
+requestAnimationFrame(step);
+</script>
+</body>
+</html>
