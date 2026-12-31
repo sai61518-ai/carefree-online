@@ -40,7 +40,15 @@ canvas{display:block}
 #netbox{margin-bottom:10px}#below #netbox{margin:14px 0 0}
 .how{margin-top:16px;font-size:14px;line-height:1.7}.how summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:pointer}
 .how ul{margin:0;padding-left:20px}
-body.play .top,body.play .tabs,body.play .how{display:none}
+body.in .top{justify-content:flex-end}
+body.play .top,body.play .tabs,body.play .how,body.in .how,body.in h1{display:none}
+/* 玩的時候畫面固定不滑動；認輸、離開收在上面的按鈕裡 */
+html:has(body.play){height:100%;overflow:hidden;overscroll-behavior:none}
+body.play{position:fixed;inset:0;overflow:hidden}
+#shut{display:none}
+body.play #below{display:none}
+body.play #below.open{position:fixed;inset:0;z-index:9;background:#0009;display:flex;flex-direction:column;justify-content:center;gap:10px;padding:16px}
+body.play #below.open #netbox{margin:0}body.play #below.open #shut{display:block}
 </style>
 <script src="net-config.js"></script>
 <script src="net.js"></script>
@@ -52,7 +60,7 @@ body.play .top,body.play .tabs,body.play .how{display:none}
 <div class="tabs"><button type="button" id="t1" aria-pressed="true">單人練習</button><button type="button" id="t2" aria-pressed="false">連線對戰</button></div>
 <div id="above"><div id="netbox" hidden></div></div>
 <div id="game">
-<div id="line"><span id="tx" role="status"></span><button type="button" id="ps">暫停</button><button type="button" id="snd"></button></div>
+<div id="line"><span id="tx" role="status"></span><button type="button" id="room" hidden></button><button type="button" id="ps">暫停</button><button type="button" id="snd"></button></div>
 <div id="area">
 <div id="wrap"><canvas id="cv" aria-label="你的盤面"></canvas><div id="ov"><b id="oh"></b><span id="os"></span><button type="button" id="og"></button></div></div>
 <div id="side">
@@ -69,7 +77,7 @@ body.play .top,body.play .tabs,body.play .how{display:none}
 <button type="button" data-k="r"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>右</button>
 </div>
 </div>
-<div id="below"></div>
+<div id="below"><button type="button" id="shut">回到遊戲</button></div>
 <details class="how"><summary>規則和操作</summary><ul>
 <li>排滿一整行就會消掉，方塊疊到頂就輸了。</li>
 <li>連線對戰一次消 2、3、4 行，會送 1、2、4 行灰色方塊給對手。連續消行從第 3 次起，每次再多送 1 行。</li>
@@ -189,6 +197,7 @@ function status(){
  if(mode==='solo')t=!g.on?'自己練習':paused?'暫停中':'';
  else{t=NU?NU.status():'';if(!t&&g.over)t='這局結束';else if(!t)t=g.gone?'對手離開畫面，20 秒沒回來就算你贏':'對戰中'}
  $('tx').textContent=t;$('ps').hidden=mode==='net'||!g.on;$('ps').textContent=paused?'繼續':'暫停';
+ $('room').hidden=!(mode==='net'&&NU&&NU.full());$('room').textContent=g.over?'離開':'認輸／離開';
  $('snd').textContent=cfg.sound?'音效開':'音效關'}
 // 蓋在盤面上的字：開始、倒數、暫停、結果
 function cover(){
@@ -203,11 +212,19 @@ function cover(){
  else if(g.dead){h='疊到頂了';s='等待結果…'}
  if(!h&&g.on&&g.count>0){h=String(Math.ceil(g.count/1000));big=true;s=mode==='net'?'準備開始':''}
  $('ov').hidden=!h;$('oh').textContent=h;$('oh').className=big?'big':'';$('os').textContent=s;$('os').hidden=!s;$('og').textContent=b;$('og').hidden=!b;$('og').disabled=mode==='net'&&!!g.over&&NU.voted()}
+let wasOver=false;
 function screen(){
  const full=mode==='net'&&NU&&NU.full(),play=mode==='net'?full:g.on;
  document.body.classList.toggle('play',!!play);$('game').hidden=mode==='net'&&!full;$('opp').hidden=mode!=='net';$('netbox').hidden=mode!=='net';
  if(full)$('on').textContent=NU.nameOf(1-NU.r.you);
+ if(!play||(g.over&&!wasOver))$('below').classList.remove('open');wasOver=!!g.over;
  fit();status();cover()}
+
+$('room').onclick=()=>$('below').classList.add('open');
+$('shut').onclick=()=>$('below').classList.remove('open');
+$('below').onclick=e=>{if(e.target===$('below'))$('shut').click()};
+document.addEventListener('touchmove',e=>{if(document.body.classList.contains('play')&&e.cancelable)e.preventDefault()},{passive:false});
+if(window.parent!==window)document.body.classList.add('in'); // 在忘憂園裡，上面已經有遊戲名稱和「？玩法」
 
 /* ---------- 單人 ---------- */
 function solo(){g=fresh(1+Math.floor(Math.random()*2147483646));g.on=true;g.count=0;paused=false;spawn();screen();scrollTo(0,0)}
@@ -232,7 +249,7 @@ function onRoom(r){
   try{localStorage.removeItem('fangkuai-net')}catch(e){}}
  screen()}
 if(window.NetUI&&NetUI.on)NU=NetUI($('netbox'),{game:'fangkuai',title:'方塊對戰',page:'g-fangkuai.html',dot:i=>['#dd5139','#4c7fc4'][i],over:()=>!!NU?.r?.state.over,
- place(full){const to=$(full?'below':'above');if($('netbox').parentNode!==to)to.append($('netbox'))},
+ place(full){const to=$(full?'below':'above');if($('netbox').parentNode!==to)to.prepend($('netbox'))},
  onRoom,onLive(m){foe=m;quiet=0;if(m.s>g.inc)g.inc=m.s},onReset(){g=fresh(1);foe=null;screen()},onLine(){if(mode==='net')status()},onInvite(){pick('net')}});
 function pick(m){if(m===mode&&g)return;if(mode==='net'&&NU&&g)NU.pause();mode=m;paused=false;g=fresh(1);foe=null;$('t1').setAttribute('aria-pressed',m==='solo');$('t2').setAttribute('aria-pressed',m==='net');screen();if(m==='net')NU.enter()}
 $('t1').onclick=()=>pick('solo');$('t2').onclick=()=>pick('net');$('t2').hidden=!NU;

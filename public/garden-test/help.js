@@ -44,7 +44,7 @@ body.gfull #gf{height:calc(100% - 44px - env(safe-area-inset-top,0px) - env(safe
 #ghelp button{display:block;width:100%;min-height:46px;margin-top:14px;border:0;border-radius:10px;background:#a62a23;color:#fff;font-size:17px}`;
 document.head.append(st);
 // 全畫面的遊戲，以及遊戲底色（墊在手機最下緣）
-const FULL={"麻將消消樂":"#d9f2e3","泡泡龍":"#d6ecff","狗狗在哪":"#eafaff","疏通停車場":"#e9e6df"};
+const FULL={"方塊對戰":"#f4e8cd","麻將消消樂":"#d9f2e3","泡泡龍":"#d6ecff","狗狗在哪":"#eafaff","疏通停車場":"#e9e6df"};
 const top=mk("div"),name=mk("b"),q=mk("button"),bk=mk("button","","‹ 選單");bk.id="gback";bk.type="button";bk.onclick=()=>{tab("h");tab("g")};top.id="gtop";q.type="button";q.append(mk("i","","？"),"玩法");top.append(bk,name,q);document.body.append(top);
 
 // 數織的小範例：一列 6 格、數字「3 1」
