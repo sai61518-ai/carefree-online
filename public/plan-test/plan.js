@@ -40,6 +40,11 @@ const css=document.createElement("style");css.textContent=`
 #d .cg u{position:absolute;left:0;right:0;bottom:6px;display:flex;justify-content:center;gap:3px;text-decoration:none}
 #d .cg s{width:6px;height:6px;border-radius:50%;background:#2f7fc4}#d .cg .todo{background:#2f9a5a}#d .cg .auto{background:#d98a1e}#d .cg .on s{box-shadow:0 0 0 1px #fff}
 #d .lg{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 14px;margin:8px 0 0;font-size:13px;color:var(--mut)}#d .lg s{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;background:#2f7fc4}#d .lg .todo{background:#2f9a5a}#d .lg .auto{background:#d98a1e}
+#d .qt{position:relative;background:#fff6dc;border-radius:18px;padding:16px 16px 12px;margin:0 0 12px;box-shadow:0 3px 0 #e9d6a2;color:#4a3a1c}#d .qt .say{margin:0;font-size:19px;line-height:1.6;text-align:center}#d .qt .say span{display:inline-block}
+#d .qt .fs{display:flex;justify-content:center;gap:4px;margin-top:2px}#d .qt hr{border:0;border-top:1px dashed #d9c48c;margin:12px 0 8px}#d .qt .as{margin:0;text-align:center;font-size:14px;color:#6b5412}
+.face{flex:1;max-width:64px;min-width:0;min-height:60px;padding:4px 0;border:2px solid transparent!important;border-radius:14px;background:none!important;color:#5a4620!important;font-size:12px;display:grid;justify-items:center;gap:2px;white-space:nowrap}.face[aria-pressed=true]{border-color:#17397c!important;background:#fff!important}
+#d .fi,#pform .fi{width:34px;height:34px;flex:none;stroke-width:1.7}#d .fi circle:first-child,#pform .fi circle:first-child{stroke:none}
+#d .mo{display:flex;align-items:center;gap:10px;width:100%;min-height:50px;padding:4px 0;border:0;border-radius:0;background:none;color:inherit;text-align:left;font-size:16px;line-height:1.4}#d .mo span{min-width:0;overflow-wrap:anywhere}#d .mo small{display:block;font-size:13px;color:var(--mut)}#d .cd .mo{border-top:1px solid #dbe8f2;color:var(--ink)}
 #d .fd{width:100%;min-height:46px;border-radius:99px;padding:0 18px;margin-bottom:12px;border:2px solid #a9cfe8;font-size:16px}
 #d .ms{columns:2;column-gap:10px}
 #d .mm{break-inside:avoid;margin:0 0 10px;border-radius:4px 4px 16px 4px;box-shadow:0 3px 6px #2b5a8033;position:relative;color:#3b3322;overflow:hidden}
@@ -84,7 +89,7 @@ const b64=b=>{let s="";for(const x of new Uint8Array(b))s+=String.fromCharCode(x
 const get=()=>{let r=null;try{r=localStorage.getItem(KEY);return JSON.parse(r)}catch(e){broken=true;try{if(r)localStorage.setItem(KEY+"-bad",r)}catch(x){}return null}}; // 讀不出來的那份另外留著
 const derive=async(pw,s)=>crypto.subtle.deriveKey({name:"PBKDF2",hash:"SHA-256",salt:s,iterations:310000},await crypto.subtle.importKey("raw",new TextEncoder().encode(pw.normalize("NFKC")),"PBKDF2",false,["deriveKey"]),{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
 // 只收認得的欄位，壞掉的一筆不會拖垮整頁
-function clean(l){return(Array.isArray(l)?l:[]).filter(x=>x&&typeof x.id==="string"&&(x.k==="c"||x.k==="m"?x.k==="c"||(isDay(x.d)&&(!x.e||(isDay(x.e)&&x.e>=x.d))):x.k==="n"?typeof x.x==="string"&&typeof x.t==="string":(x.k==="e"||x.k==="t")&&typeof x.t==="string"&&isDay(x.d))).map(x=>{if(x.r!=="c"&&!x.q)return x;const{q,...o}=x;if(x.r!=="c")return o;const g=rule(q);return g?{...o,r:"c",q:g}:{...o,r:""}})}
+function clean(l){return(Array.isArray(l)?l:[]).filter(x=>x&&typeof x.id==="string"&&(x.k==="h"?isDay(x.d)&&Number.isInteger(x.f)&&x.f>=0&&x.f<5&&(x.x===undefined||typeof x.x==="string"):x.k==="c"||x.k==="m"?x.k==="c"||(isDay(x.d)&&(!x.e||(isDay(x.e)&&x.e>=x.d))):x.k==="n"?typeof x.x==="string"&&typeof x.t==="string":(x.k==="e"||x.k==="t")&&typeof x.t==="string"&&isDay(x.d))).map(x=>{if(x.r!=="c"&&!x.q)return x;const{q,...o}=x;if(x.r!=="c")return o;const g=rule(q);return g?{...o,r:"c",q:g}:{...o,r:""}})}
 // 自訂重複 q：n 每幾個、f 單位（d 天 w 週 m 月 y 年）、w 星期幾、o 第幾個（-1 最後）、b 月份用 w 星期或 d 幾號、a 幾號
 function rule(q){if(!q||typeof q!=="object")return null;const nums=(l,ok)=>[...new Set((Array.isArray(l)?l:[]).filter(v=>Number.isInteger(v)&&ok(v)))].sort((a,b)=>a-b);
  const g={n:Number.isInteger(q.n)&&q.n>=1&&q.n<=12?q.n:1,f:"dwmy".includes(q.f)&&q.f?q.f:"m",b:q.b==="d"?"d":"w",w:nums(q.w,v=>v>=0&&v<=6),o:nums(q.o,v=>v===-1||(v>=1&&v<=4)),a:nums(q.a,v=>v>=1&&v<=31)};
@@ -182,6 +187,19 @@ function weighSet(w){const a=inp("date",w.d),h=inp("time",w.h),off=inp("checkbox
  back.onclick=()=>{d.close();sel=w.first;ym=sel.slice(0,7);put(null)};
  f.append(mk("p","","只改這個月，其他月份還是每月第一個週五晚上九點。"),tw,l,err,go,en);if(items["wd-"+w.m])en.append(back);else{const no=mk("button","","取消");no.onclick=()=>d.close();en.append(no)}en.append(yes)}
 
+// ── 每日小語和今天的心情 ── 心情 {k:"h",d,f 第幾個表情,x 一句話}，一天一則
+const FACE=[["很好","#ffd76a","M7.5 13.5q4.5 6 9 0z"],["不錯","#d9ecb0","M8 14.5q4 3.2 8 0"],["普通","#dbe7ee","M8.5 15.5h7"],["有點累","#d5cdf0","M8.5 16q1.8-1.6 3.5 0t3.5 0"],["難過","#bcd9f5","M8.5 16.8q3.5-3.6 7 0"]];
+const face=f=>{const s=document.createElementNS("http://www.w3.org/2000/svg","svg"),e=f===3?'<path d="M7.5 10.2h2.6M13.9 10.2h2.6"/>':'<path d="M9 9.6v.9M15 9.6v.9" stroke-width="2.4"/>';s.setAttribute("viewBox","0 0 24 24");s.setAttribute("aria-hidden","true");s.setAttribute("class","fi");s.innerHTML=`<circle cx="12" cy="12" r="10.5" fill="${FACE[f][1]}"/><circle cx="12" cy="12" r="10.5"/>${e}<path d="${FACE[f][2]}"/>`;return s};
+const quote=d=>{const l=window.MOODS||[],n=gapD("2027-01-02",d);return l.length?l[(n%l.length+l.length)%l.length]:""},moodOf=d=>list.find(x=>x.k==="h"&&x.d===d);
+const faces=(on,pick)=>{const w=mk("div","fs");FACE.forEach(([t],i)=>{const b=mk("button","face");b.append(face(i),t);b.setAttribute("aria-pressed",i===on);b.onclick=()=>{[...w.children].forEach((y,j)=>y.setAttribute("aria-pressed",j===i));pick(i)};w.append(b)});return w};
+const moodRow=x=>{const b=mk("button","mo"),t=mk("span","",x.x||FACE[x.f][0]);t.append(mk("small","",x.x?FACE[x.f][0]:"點這裡寫一句話"));b.append(face(x.f),t);b.setAttribute("aria-label","心情："+FACE[x.f][0]+(x.x?"，"+x.x:"")+"，點這裡修改");b.onclick=()=>moodEdit(x.d);return b};
+function quoteCard(d){const c=mk("div","qt"),q=quote(d),x=moodOf(d);if(q){const p=mk("p","say");p.append(...q.match(/[^，]+，?/g).map(t=>mk("span","",t)));c.append(p,mk("hr"))} // 太長時從逗號換行
+ if(x)c.append(moodRow(x));else c.append(mk("p","as","今天心情怎麼樣？"),faces(-1,f=>{list=[...list,{id:uid(),k:"h",d,f,x:""}];persist()}));return c}
+function moodEdit(d){const x=moodOf(d);let f=x?x.f:-1;const t=inp("text",x&&x.x),err=mk("p","err"),en=mk("div","en"),no=mk("button","","取消"),yes=mk("button","go","儲存");t.maxLength=100;t.placeholder="例如：終於把房間整理好了";yes.type="submit";err.setAttribute("role","alert");
+ const[g,m]=sheet(d===today_()?"今天的心情":nice(d)+"的心情",()=>{if(f<0){err.textContent="先選一個表情。";return}const y={id:x?x.id:uid(),k:"h",d,f,x:t.value.trim()};list=[...list.filter(z=>!(z.k==="h"&&z.d===d)),y];g.close();persist()}),w=faces(f,i=>{f=i;err.textContent=""});w.className="cs";w.style.gridTemplateColumns="repeat(5,minmax(0,1fr))";
+ if(x){const rm=mk("button","rm","刪除");rm.onclick=()=>{if(rm.textContent==="刪除"){rm.textContent="確定刪除";return}list=list.filter(z=>z.id!==x.id);g.close();persist()};en.append(rm)}
+ no.onclick=()=>g.close();en.append(no,yes);m.append(w,field("寫一句話（可不填）",t),err,en)}
+
 // ── 畫面 ──
 let page=0,ym=today_().slice(0,7),sel=today_(),find="",form=null,draft=null;
 const add=mk("button");add.id="padd";add.hidden=true;add.setAttribute("aria-label","新增");add.append(ic("add"));add.onclick=()=>edit(page===2?"n":"e",null,page===1?sel:today_());document.body.append(add);
@@ -200,7 +218,7 @@ function memo(x){const m=mk("div",`mm c${x.c|0}`+(x.p?" pn":"")),t=mk("button","
  else{const s=x.x.length>240?x.x.slice(0,240)+"…":x.x;t.append(document.createTextNode(s))}
  return m}
 const order=l=>l.sort((a,b)=>(b.p|0)-(a.p|0)||(b.u||0)-(a.u||0));
-function today1(){const d=today_(),out=[mk("div","day",nice(d))],l=late();
+function today1(){const d=today_(),out=[mk("div","day",nice(d)),quoteCard(d)],l=late();
  if(l.length){const c=mk("div","cd late");c.append(mk("h3","","還沒做完"),...l.map(x=>row({x,d:x.d,done:false},at(x.d).getMonth()+1+"/"+at(x.d).getDate()+" 的待辦")));out.push(c)}
  out.push(dayCard("今天",d,"今天沒有行程，慢慢來。"),dayCard("明天",shift(d,1),"明天還沒有安排。"));
  const p=order(list.filter(x=>x.k==="n"&&x.p));if(p.length){const w=mk("div","ms");w.append(...p.map(memo));out.push(w)}
@@ -212,7 +230,8 @@ function cal(){const d0=today_(),[y,m]=ym.split("-").map(Number),c=mk("div","cd"
  const mk_=tint();for(let i=1;i<=dim(y,m-1);i++){const d=ym+"-"+p2(i),e=mine(d),b=mk("button",[workday(d)!==d?"hd":"",d===d0?"td":"",d===sel?"on":"",mk_.rec.has(d)?"pd":mk_.pre.has(d)?"pp":""].join(" ").trim(),String(i)),u=mk("u"),k=[e.some(v=>v.x.k==="e")&&"",e.some(v=>v.x.k==="t"&&!v.done)&&"todo",due(d)>0&&"auto"].filter(v=>v!==false&&v!==0);
   k.forEach(v=>u.append(mk("s",v)));b.append(u);b.setAttribute("aria-label",nice(d)+(k.length?"，有事情":"")+(mk_.rec.has(d)?"，月經":mk_.pre.has(d)?"，預估月經":""));b.setAttribute("aria-pressed",d===sel);b.onclick=()=>{sel=d;draw()};g.append(b)}
  const lg=mk("div","lg");for(const[k,t]of[["","行程"],["todo","待辦"],["auto","自動提醒"],...(cyc()&&cyc().on?[["pd","月經"],["pp","預估"]]:[])]){const s=mk("span");s.append(mk("s",k),t);lg.append(s)}
- c.append(h,g,lg);return[c,dayCard(nice(sel),sel,"這天沒有行程。按右下角的＋新增。"),flowCard()]}
+ c.append(h,g,lg);const dc=dayCard(nice(sel),sel,"這天沒有行程。按右下角的＋新增。"),x=moodOf(sel);if(x)dc.append(moodRow(x));else if(sel<=d0){const b=mk("button","pon","記這天的心情");b.onclick=()=>moodEdit(sel);dc.append(b)}
+ return[c,dc,flowCard()]}
 const wall=mk("div","ms"),none=mk("p","no");none.style.textAlign="center";
 function memos(){const q=find.trim().toLowerCase(),l=order(list.filter(x=>x.k==="n"&&(!q||(x.t+"\n"+x.x).toLowerCase().includes(q))));wall.replaceChildren(...l.map(memo));none.textContent=l.length?"":q?"找不到這個字。":"還沒有備忘。按右下角的＋寫第一張。";return[seek,wall,none]}
 function gate(){const c=mk("form","cd lock"),i=mk("input"),b=mk("button","go","打開"),e=mk("p","err");b.type="submit";e.setAttribute("role","alert");i.type="password";i.autocomplete="current-password";i.placeholder="密碼";i.setAttribute("aria-label","不忘島的密碼");
@@ -283,7 +302,7 @@ function edit(kind,x,day){const old=x;let k=kind;const v=x?{...x}:draft||{t:"",d
 // ── 密碼 ──
 // 忘了密碼：只清不忘島，其他島的資料都不碰
 function forgot(){const[d,f]=sheet("忘記密碼",()=>{}),en=mk("div","en"),no=mk("button","","再想想"),yes=mk("button","go","清空不忘島");
- f.append(mk("p","","密碼找不回來，但可以把不忘島清空，重新開始用。"),mk("p","wn","會清掉：不忘島裡所有的行程、待辦、備忘和月經紀錄，清了就救不回來。"),mk("p","","不受影響：記帳、寵物、籤詩、遊戲進度，還有手機裡其他網頁。"),mk("p","","如果有上鎖前匯出的備份，清空後到「百萬富翁 → 設定」匯入，可以找回當時的內容。匯入時，記帳等其他紀錄也會照備份檔更新。"),en);en.append(no,yes);
+ f.append(mk("p","","密碼找不回來，但可以把不忘島清空，重新開始用。"),mk("p","wn","會清掉：不忘島裡所有的行程、待辦、備忘、心情和月經紀錄，清了就救不回來。"),mk("p","","不受影響：記帳、寵物、籤詩、遊戲進度，還有手機裡其他網頁。"),mk("p","","如果有上鎖前匯出的備份，清空後到「百萬富翁 → 設定」匯入，可以找回當時的內容。匯入時，記帳等其他紀錄也會照備份檔更新。"),en);en.append(no,yes);
  no.onclick=()=>d.close();yes.onclick=()=>{if(yes.textContent==="清空不忘島"){yes.textContent="確定清空？";return}try{localStorage.removeItem(KEY)}catch(e){}bad=broken=false;d.close();load();page=0;box.replaceChildren();draw();window.notifySync?.()}}
 function locker(){
  if(!(window.crypto&&crypto.subtle))return;
