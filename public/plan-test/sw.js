@@ -2,7 +2,7 @@
 // 中間站只送來代號，卡片名稱等文字存在這支手機裡，由這裡補上。
 const text=async id=>{let all=null;try{const r=await(await caches.open("notify")).match("notify-text");if(r)all=await r.json()}catch(e){}
  if(all&&all[id])return all[id];
- if(id==="test")return{title:"忘憂園通知開好了",body:"繳費和秤體重的提醒會像這樣跳出來。",go:"m"};
+ if(id==="test")return{title:"忘憂園通知開好了",body:"之後的提醒會像這樣跳出來。",go:"m"};
  if(id.startsWith("weight-"))return{title:"該幫寵物秤體重了",body:"打開忘憂林，登記這個月的體重。",go:"p"};
  if(id.startsWith("plan-"))return{title:"不忘島提醒",body:"打開不忘島看看今天的安排。",go:"d"};
  const m=id.match(/^bill-\d{4}-(\d\d)-(\d\d)$/),d=m?+m[1]+"/"+ +m[2]:"";

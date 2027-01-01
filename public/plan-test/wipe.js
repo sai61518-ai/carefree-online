@@ -35,7 +35,7 @@ const T={
   keep:()=>["記帳"+(all("car").length?"、汽車紀錄":"")+(own()?"、寵物":"")+"、籤詩、籤挑萬選、不忘島"]},
  all:{name:"全部清除",ask:"清除全部資料？",done:"全部資料已清除。",empty:()=>"",
   gone:()=>["記帳"+(count()?"（"+count()+"）":""),...(all("car").length?["汽車紀錄 "+all("car").length+" 筆"]:[]),"所有遊戲進度",...(own()?["後來新增的寵物、體重和餵食紀錄"]:[]),...(has(KEY+"-plan")?["不忘島的行程、備忘、心情等所有內容"]:[]),"籤詩、籤挑萬選的選項","天氣城市、新聞主題等設定"],
-  keep:()=>[...(own()?["原本就寫在忘憂園裡的 "+PETS.length+" 隻寵物和舊體重","手機通知的開關"]:[]),...(has(OTHER)?["另一個版本的記帳紀錄（但遊戲進度和設定是共用的，會一起清掉）"]:[])]}};
+  keep:()=>[...(own()?["原本就寫在忘憂園裡的 "+PETS.length+" 隻寵物和舊體重"]:[]),...(window.notifyBox?["手機通知的開關"]:[]),...(has(OTHER)?["另一個版本的記帳紀錄（但遊戲進度和設定是共用的，會一起清掉）"]:[])]}};
 
 document.head.append(el("style",`
 #wbox .row button{min-height:46px}#wbox .all{color:var(--red);border-color:var(--red)}

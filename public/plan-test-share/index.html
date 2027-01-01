@@ -1,5 +1,5 @@
 <!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>分享版測試</title><meta name="robots" content="noindex"><meta name="color-scheme" content="only light"><meta name="darkreader-lock"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="icon" type="image/png" href="icon-512.png"><meta name="apple-mobile-web-app-title" content="分享版測試"><meta name="claude:search" content="忘憂園網頁的測試版。可抽每日一籤、記帳、玩小遊戲，以海島首頁切換各區。">
+<title>分享版測試</title><meta name="robots" content="noindex"><meta name="color-scheme" content="only light"><meta name="darkreader-lock"><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="icon" type="image/png" href="icon-512.png"><meta name="apple-mobile-web-app-title" content="分享版測試"><meta name="claude:search" content="忘憂園網頁的測試版。可抽每日一籤、記帳、玩小遊戲，以海島首頁切換各區。">
 <style>
 :root{--bg:#e6efe9;--card:#fbfdfa;--ink:#17332e;--mut:#5d756e;--red:#b4322a;--gold:#b98a2e;--line:#c5d6cd;color-scheme:light;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#10211e;--card:#19302b;--ink:#e4efe9;--mut:#93aca3;--red:#e8685c;--gold:#d9ad55;--line:#2e4a43;color-scheme:dark}}
@@ -160,18 +160,18 @@ const [ox,oy]=C[k].split(" ").map(parseFloat);sc.style.transformOrigin=C[k];cons
 const end=`translate(${50-ox}%,${50-oy}%) scale(3)`;const z=sc.animate([{transform:"none"},{transform:end}],{duration:1600,easing:"cubic-bezier(.45,0,.25,1)",fill:"forwards"});try{await z.finished}catch(e){}await new Promise(r=>setTimeout(r,800));
 const a=sc.animate([{transform:end,opacity:1},{transform:end,opacity:0}],{duration:350,fill:"forwards"});
 try{await a.finished}catch(e){}done();a.cancel();z.cancel();ui.forEach(x=>x.style.visibility="");$(k).animate([{opacity:0,transform:"scale(.94)"},{opacity:1,transform:"none"}],{duration:300,easing:"ease-out"});busy=false})}
-</script><script src="money.js"></script><script src="backup.js"></script><script src="wipe.js"></script><script src="story.js"></script><script src="car.js"></script><script>
+</script><script src="money.js"></script><script src="backup.js"></script><script src="wipe.js"></script><script src="story.js"></script><script src="notify.js"></script><script src="car.js"></script><script>
 (()=>{
-const m=$("m"),mon=$("mon").closest(".row"),sum=$("sum"),bills=$("bills").closest(".box"),addBox=$("madd").closest(".box"),sub=$("subbox"),fix=$("rl").closest(".box"),cats=$("cats").closest(".box"),list=$("ml").closest(".box"),backup=$("bk-out").closest(".box"),wiper=window.wipeBox||el("div",""),story=window.storyBox||el("div",""),car=window.carBox||el("div",""),carSet=window.carSet||el("div","");
+const m=$("m"),mon=$("mon").closest(".row"),sum=$("sum"),bills=$("bills").closest(".box"),addBox=$("madd").closest(".box"),sub=$("subbox"),fix=$("rl").closest(".box"),cats=$("cats").closest(".box"),list=$("ml").closest(".box"),backup=$("bk-out").closest(".box"),wiper=window.wipeBox||el("div",""),story=window.storyBox||el("div",""),car=window.carBox||el("div",""),carSet=window.carSet||el("div",""),bell=window.notifyBox||el("div","");
 const card=el("div","","box");card.append(el("h3","信用卡"),$("cn").closest("details"));
 const msg=el("p","");msg.setAttribute("role","status");addBox.append(msg);
 const nav=el("div","");nav.id="mtabs";
 const st=document.createElement("style");st.textContent="#sum[hidden]{display:none!important}#mtabs{display:flex;gap:6px;margin:8px 0 12px}#mtabs button{flex:1;min-width:0;padding:8px 0;white-space:nowrap}#mtabs button[aria-pressed=true]{background:#1f4c9a;color:#fff}";document.head.append(st);
-const pages=[["記帳",[addBox,bills]],["明細",[sum,list]],["月報",[sum,cats]],["分類",[sub]],["汽車",[car]],["設定",[fix,card,carSet,backup,wiper,story]]];
-const all=[sum,bills,addBox,sub,car,carSet,fix,cats,list,backup,wiper,story,card];
+const pages=[["記帳",[addBox,bills]],["明細",[sum,list]],["月報",[sum,cats]],["分類",[sub]],["汽車",[car]],["設定",[fix,card,bell,carSet,backup,wiper,story]]];
+const all=[sum,bills,addBox,sub,car,carSet,fix,cats,list,backup,wiper,story,card,bell];
 function show(i){all.forEach(x=>x.hidden=!pages[i][1].includes(x));[...nav.children].forEach((b,j)=>b.setAttribute("aria-pressed",j===i));mon.style.display=pages[i][1][0]===car?"none":"";msg.textContent=""}
 pages.forEach(([n],i)=>{const b=el("button",n);b.onclick=()=>show(i);nav.append(b)});
-mon.after(nav);nav.after(sum,addBox,bills,list,cats,sub,car,fix,card,carSet,backup,wiper,story);
+mon.after(nav);nav.after(sum,addBox,bills,list,cats,sub,car,fix,card,bell,carSet,backup,wiper,story);
 m.addEventListener("click",e=>{if(e.target.tagName==="BUTTON"&&e.target.textContent==="修改"&&!car.contains(e.target))show(0)},true);
 const save0=$("madd").onclick;$("madd").onclick=async()=>{const a=$("ma").value,c=$("mc").value,edit=$("madd").textContent==="儲存修改";msg.textContent="";await save0();if(a&&!$("ma").value)msg.textContent=(edit?"已儲存：":"已記下：")+c+" $"+Number(a).toLocaleString()};
 show(0);window.carTab?.();
