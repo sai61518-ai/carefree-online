@@ -43,7 +43,7 @@ const css=document.createElement("style");css.textContent=`
 #d .qt{position:relative;background:#fff6dc;border-radius:18px;padding:16px 16px 12px;margin:0 0 12px;box-shadow:0 3px 0 #e9d6a2;color:#4a3a1c}#d .qt .say{margin:0;font-size:19px;line-height:1.6;text-align:center}#d .qt .say span{display:inline-block}
 #d .qt .fs{display:flex;justify-content:center;gap:4px;margin-top:2px}#d .qt hr{border:0;border-top:1px dashed #d9c48c;margin:12px 0 8px}#d .qt .as{margin:0;text-align:center;font-size:14px;color:#6b5412}
 .face{flex:1;max-width:64px;min-width:0;min-height:60px;padding:4px 0;border:2px solid transparent!important;border-radius:14px;background:none!important;color:#5a4620!important;font-size:12px;display:grid;justify-items:center;gap:2px;white-space:nowrap}.face[aria-pressed=true]{border-color:#17397c!important;background:#fff!important}
-#d .fi,#pform .fi{width:34px;height:34px;flex:none;stroke-width:1.7}#d .fi circle:first-child,#pform .fi circle:first-child{stroke:none}
+#d .fi,#pform .fi{width:42px;height:42px;flex:none;stroke-width:2.2}
 #d .mo{display:flex;align-items:center;gap:10px;width:100%;min-height:50px;padding:4px 0;border:0;border-radius:0;background:none;color:inherit;text-align:left;font-size:16px;line-height:1.4}#d .mo span{min-width:0;overflow-wrap:anywhere}#d .mo small{display:block;font-size:13px;color:var(--mut)}#d .cd .mo{border-top:1px solid #dbe8f2;color:var(--ink)}
 #d .fd{width:100%;min-height:46px;border-radius:99px;padding:0 18px;margin-bottom:12px;border:2px solid #a9cfe8;font-size:16px}
 #d .ms{columns:2;column-gap:10px}
@@ -187,16 +187,20 @@ function weighSet(w){const a=inp("date",w.d),h=inp("time",w.h),off=inp("checkbox
  back.onclick=()=>{d.close();sel=w.first;ym=sel.slice(0,7);put(null)};
  f.append(mk("p","","只改這個月，其他月份還是每月第一個週五晚上九點。"),tw,l,err,go,en);if(items["wd-"+w.m])en.append(back);else{const no=mk("button","","取消");no.onclick=()=>d.close();en.append(no)}en.append(yes)}
 
-// ── 每日小語和今天的心情 ── 心情 {k:"h",d,f 第幾個表情,x 一句話}，一天一則
-const FACE=[["很好","#ffd76a","M7.5 13.5q4.5 6 9 0z"],["不錯","#d9ecb0","M8 14.5q4 3.2 8 0"],["普通","#dbe7ee","M8.5 15.5h7"],["有點累","#d5cdf0","M8.5 16q1.8-1.6 3.5 0t3.5 0"],["難過","#bcd9f5","M8.5 16.8q3.5-3.6 7 0"]];
-const face=f=>{const s=document.createElementNS("http://www.w3.org/2000/svg","svg"),e=f===3?'<path d="M7.5 10.2h2.6M13.9 10.2h2.6"/>':'<path d="M9 9.6v.9M15 9.6v.9" stroke-width="2.4"/>';s.setAttribute("viewBox","0 0 24 24");s.setAttribute("aria-hidden","true");s.setAttribute("class","fi");s.innerHTML=`<circle cx="12" cy="12" r="10.5" fill="${FACE[f][1]}"/><circle cx="12" cy="12" r="10.5"/>${e}<path d="${FACE[f][2]}"/>`;return s};
+// ── 每日小語和今天的心情 ── 心情 {k:"h",d,f 第幾個圖示（很好到難過）,x 一句話}，一天一則
+const FACE=[["很好",'<path d="M39.5 24.0L44.0 24.0M35.0 35.0L38.1 38.1M24.0 39.5L24.0 44.0M13.0 35.0L9.9 38.1M8.5 24.0L4.0 24.0M13.0 13.0L9.9 9.9M24.0 8.5L24.0 4.0M35.0 13.0L38.1 9.9" stroke="#f0a020"/><circle cx="24" cy="24" r="10.5" fill="#ffcf4d" stroke="#e8971a"/>'],
+ ["不錯",'<path d="M24.9 8.9L22.5 6.5M32.0 6.0L32.0 2.5M39.1 8.9L41.5 6.5M42.0 16.0L45.5 16.0M39.1 23.1L41.5 25.5" stroke="#f0a020"/><circle cx="32" cy="16" r="7" fill="#ffcf4d" stroke="#e8971a"/><path d="M12 33a8 8 0 0 1 .6-16 11 11 0 0 1 21-1.5A8.8 8.8 0 0 1 35 33z" fill="#fff" stroke="#6f9fc4" transform="translate(-3 5)"/>'],
+ ["普通",'<path d="M12 33a8 8 0 0 1 .6-16 11 11 0 0 1 21-1.5A8.8 8.8 0 0 1 35 33z" fill="#e3edf5" stroke="#7d98ae" transform="translate(6.5 7) scale(.8)" opacity=".7"/><path d="M12 33a8 8 0 0 1 .6-16 11 11 0 0 1 21-1.5A8.8 8.8 0 0 1 35 33z" fill="#fff" stroke="#7d98ae" transform="translate(0 5)"/>'],
+ ["有點累",'<path d="M34 30.5A14 14 0 1 1 21 9.5a11.5 11.5 0 0 0 13 21z" fill="#cfc4f2" stroke="#7a68b8"/><path d="M30 10h6l-6 7h6M39.5 19.5h4l-4 4.5h4" stroke="#7a68b8" stroke-width="2"/>'],
+ ["難過",'<path d="M12 33a8 8 0 0 1 .6-16 11 11 0 0 1 21-1.5A8.8 8.8 0 0 1 35 33z" fill="#c3d5e6" stroke="#5f83a6" transform="translate(0 -3)"/><path d="M15.5 35.5l-2 5M24 35.5l-2 5M32.5 35.5l-2 5" stroke="#3f8fd0" stroke-width="2.8"/>']];
+const face=f=>{const s=document.createElementNS("http://www.w3.org/2000/svg","svg");s.setAttribute("viewBox","0 0 48 48");s.setAttribute("aria-hidden","true");s.setAttribute("class","fi");s.innerHTML=FACE[f][1];return s};
 const quote=d=>{const l=window.MOODS||[],n=gapD("2027-01-02",d);return l.length?l[(n%l.length+l.length)%l.length]:""},moodOf=d=>list.find(x=>x.k==="h"&&x.d===d);
 const faces=(on,pick)=>{const w=mk("div","fs");FACE.forEach(([t],i)=>{const b=mk("button","face");b.append(face(i),t);b.setAttribute("aria-pressed",i===on);b.onclick=()=>{[...w.children].forEach((y,j)=>y.setAttribute("aria-pressed",j===i));pick(i)};w.append(b)});return w};
 const moodRow=x=>{const b=mk("button","mo"),t=mk("span","",x.x||FACE[x.f][0]);t.append(mk("small","",x.x?FACE[x.f][0]:"點這裡寫一句話"));b.append(face(x.f),t);b.setAttribute("aria-label","心情："+FACE[x.f][0]+(x.x?"，"+x.x:"")+"，點這裡修改");b.onclick=()=>moodEdit(x.d);return b};
 function quoteCard(d){const c=mk("div","qt"),q=quote(d),x=moodOf(d);if(q){const p=mk("p","say");p.append(...q.match(/[^，]+，?/g).map(t=>mk("span","",t)));c.append(p,mk("hr"))} // 太長時從逗號換行
  if(x)c.append(moodRow(x));else c.append(mk("p","as","今天心情怎麼樣？"),faces(-1,f=>{list=[...list,{id:uid(),k:"h",d,f,x:""}];persist()}));return c}
 function moodEdit(d){const x=moodOf(d);let f=x?x.f:-1;const t=inp("text",x&&x.x),err=mk("p","err"),en=mk("div","en"),no=mk("button","","取消"),yes=mk("button","go","儲存");t.maxLength=100;t.placeholder="例如：終於把房間整理好了";yes.type="submit";err.setAttribute("role","alert");
- const[g,m]=sheet(d===today_()?"今天的心情":nice(d)+"的心情",()=>{if(f<0){err.textContent="先選一個表情。";return}const y={id:x?x.id:uid(),k:"h",d,f,x:t.value.trim()};list=[...list.filter(z=>!(z.k==="h"&&z.d===d)),y];g.close();persist()}),w=faces(f,i=>{f=i;err.textContent=""});w.className="cs";w.style.gridTemplateColumns="repeat(5,minmax(0,1fr))";
+ const[g,m]=sheet(d===today_()?"今天的心情":nice(d)+"的心情",()=>{if(f<0){err.textContent="先選一個心情。";return}const y={id:x?x.id:uid(),k:"h",d,f,x:t.value.trim()};list=[...list.filter(z=>!(z.k==="h"&&z.d===d)),y];g.close();persist()}),w=faces(f,i=>{f=i;err.textContent=""});w.className="cs";w.style.gridTemplateColumns="repeat(5,minmax(0,1fr))";
  if(x){const rm=mk("button","rm","刪除");rm.onclick=()=>{if(rm.textContent==="刪除"){rm.textContent="確定刪除";return}list=list.filter(z=>z.id!==x.id);g.close();persist()};en.append(rm)}
  no.onclick=()=>g.close();en.append(no,yes);m.append(w,field("寫一句話（可不填）",t),err,en)}
 
