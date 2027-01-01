@@ -306,7 +306,7 @@ function edit(kind,x,day){const old=x;let k=kind;const v=x?{...x}:draft||{t:"",d
 // ── 密碼 ──
 // 忘了密碼：只清不忘島，其他島的資料都不碰
 function forgot(){const[d,f]=sheet("忘記密碼",()=>{}),en=mk("div","en"),no=mk("button","","再想想"),yes=mk("button","go","清空不忘島");
- f.append(mk("p","","密碼找不回來，但可以把不忘島清空，重新開始用。"),mk("p","wn","會清掉：不忘島裡所有的行程、待辦、備忘、心情和月經紀錄，清了就救不回來。"),mk("p","","不受影響：記帳、寵物、籤詩、遊戲進度，還有手機裡其他網頁。"),mk("p","","如果有上鎖前匯出的備份，清空後到「百萬富翁 → 設定」匯入，可以找回當時的內容。匯入時，記帳等其他紀錄也會照備份檔更新。"),en);en.append(no,yes);
+ f.append(mk("p","","密碼找不回來，但可以把不忘島清空，重新開始用。"),mk("p","wn","會清掉：不忘島裡所有的行程、待辦、備忘、心情和月經紀錄，清了就救不回來。"),mk("p","","不受影響：記帳、"+(PETS.length?"寵物、":"")+"籤詩、遊戲進度，還有手機裡其他網頁。"),mk("p","","如果有上鎖前匯出的備份，清空後到「百萬富翁 → 設定」匯入，可以找回當時的內容。匯入時，記帳等其他紀錄也會照備份檔更新。"),en);en.append(no,yes);
  no.onclick=()=>d.close();yes.onclick=()=>{if(yes.textContent==="清空不忘島"){yes.textContent="確定清空？";return}try{localStorage.removeItem(KEY)}catch(e){}bad=broken=false;d.close();load();page=0;box.replaceChildren();draw();window.notifySync?.()}}
 function locker(){
  if(!(window.crypto&&crypto.subtle))return;
