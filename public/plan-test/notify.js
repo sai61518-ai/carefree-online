@@ -16,7 +16,8 @@ function plan(){const out=[],by=new Map(),from=Date.now()-36e5;
  for(const[due,names]of by){const t=new Date(due+HOUR);t.setDate(t.getDate()-BEFORE);
   out.push({at:+t,id:"bill-"+due,title:"信用卡 "+md(due)+" 前要繳",body:names.join("、")+" 還沒標示繳清。",go:"m"})}
  const n=new Date();for(let i=0;i<12;i++){const t=new Date(n.getFullYear(),n.getMonth()+i,1,21);t.setDate(1+(5-t.getDay()+7)%7);
-  out.push({at:+t,id:"weight-"+iso(t).slice(0,7),title:"該幫寵物秤體重了",body:"今天是這個月第一個週五，秤完到忘憂林登記。",go:"p"})}
+  const m=iso(t).slice(0,7),w=window.planBox?.weigh?.(m);if(w?.off)continue; // 在不忘島可以只改某個月
+  out.push({at:w?+new Date(w.d+"T"+w.h):+t,id:"weight-"+m,title:"該幫寵物秤體重了",body:"秤完到忘憂林登記這個月的體重。",go:"p"})}
  // 不忘島的行程：中間站一次最多記 80 則，其他提醒先放，剩下的給最近的行程；之後每次打開會再補
  const more=window.planBox?.alarms?.()||[],keep=out.filter(x=>x.at>from);
  return[...keep,...more.filter(x=>x.at>from).slice(0,78-keep.length)].sort((a,b)=>a.at-b.at)}
@@ -41,9 +42,9 @@ const later=()=>{clearTimeout(timer);timer=setTimeout(push,800)};
 const box=el("div","","box");box.id="nbox";box.hidden=true;
 const say=el("p","");say.setAttribute("role","status");
 const tidy=document.createElement("style");tidy.textContent="#nbox .it span:last-child{white-space:nowrap}#nbox p{margin:6px 0}";document.head.append(tidy);
-const when=x=>{const t=new Date(x.at);return md(iso(t))+"（"+"日一二三四五六"[t.getDay()]+"）晚上 9:00"};
+const when=x=>{const t=new Date(x.at);return md(iso(t))+"（"+"日一二三四五六"[t.getDay()]+"）"+p2(t.getHours())+":"+p2(t.getMinutes())};
 function draw(){const b=[el("h3","通知提醒")],row=el("div","","row");
- const intro=el("p","信用卡沒繳清，繳款日前兩天通知。每月第一個週五通知秤體重。這兩種都在晚上九點。不忘島的行程照你選的時間通知。沒打開忘憂園也收得到。");
+ const intro=el("p","信用卡沒繳清，繳款日前兩天通知。每月第一個週五通知秤體重，可以到不忘島的行事曆只改某個月。都在晚上九點。不忘島的行程照你選的時間通知。沒打開忘憂園也收得到。");
  if(!can()){b.push(intro);const ios=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
   b.push(el("p",ios&&!navigator.standalone?"iPhone 要從主畫面的忘憂園圖示打開，才能開啟通知。還沒有圖示的話，用 Safari 的分享選單「加入主畫面」。":ios?"這支手機的系統太舊，要 iOS 16.4 以上才能收通知。":"這個瀏覽器不支援通知。","warn"));
   if(ios&&!navigator.standalone)b.push(el("p","Safari 和主畫面圖示的紀錄是分開的。紀錄在 Safari 這邊的話，先在下面匯出備份，再到圖示那邊匯入。","warn"))}

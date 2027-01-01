@@ -170,7 +170,17 @@ const autoBills=()=>{const m=new Map();try{for(const c of all("c")){const last=y
 let dueMap=new Map(),hasPet=false;
 const fresh=()=>{dueMap=autoBills();try{hasPet=pets().some(p=>p.s==="在養")}catch(e){hasPet=false}};
 function auto(d){const o=[];if(dueMap.has(d))o.push({t:"信用卡要繳："+[...dueMap.get(d)].join("、"),go:"m"});
- const t=at(d);if(hasPet&&t.getDay()===5&&t.getDate()<=7)o.push({t:"幫寵物秤體重",go:"p"});return o}
+ if(hasPet)for(const n of[-1,0,1]){const t=at(d.slice(0,8)+"01");t.setMonth(t.getMonth()+n);const w=weigh(iso(t).slice(0,7));if(w.d===d)o.push({t:"幫寵物秤體重",go:"p",w})}return o}
+const due=d=>auto(d).filter(a=>!(a.w&&a.w.off)).length;
+// 秤體重：平常是每月第一個週五晚上九點；過年之類的可以只改那個月，存在 wd-年-月
+function weigh(m){const t=at(m+"-01");t.setDate(1+(5-t.getDay()+7)%7);const first=iso(t),x=items["wd-"+m];return x&&isDay(x.d)&&/^\d\d:\d\d$/.test(x.h)?{m,first,d:x.d,h:x.h,off:!!x.off}:{m,first,d:first,h:"21:00",off:false}}
+function weighSet(w){const a=inp("date",w.d),h=inp("time",w.h),off=inp("checkbox"),l=mk("label","sw"),err=mk("p","err"),en=mk("div","en"),back=mk("button","","改回 "+md(w.first)),yes=mk("button","go","儲存"),go=mk("button","","到忘憂林登記體重"),mon=+w.m.slice(5);off.checked=w.off;yes.type="submit";err.setAttribute("role","alert");
+ const[d,f]=sheet(mon+" 月的秤體重提醒",async()=>{if(!isDay(a.value)){err.textContent="還沒選日期。";return a.focus()}if(!h.value){err.textContent="還沒選時間。";return h.focus()}
+  d.close();sel=a.value;ym=sel.slice(0,7);await put(a.value===w.first&&h.value==="21:00"&&!off.checked?null:{k:"wd",d:a.value,h:h.value,off:off.checked})});
+ const put=async v=>{await save("wd-"+w.m,v);draw()},tw=mk("div","tw");tw.append(field("改到哪一天",a),field("幾點通知",h));l.append(off,"這個月不提醒");
+ go.style.cssText="width:100%;min-height:46px;border-radius:12px;color:#17397c";go.onclick=()=>{d.close();tab("p");scrollTo(0,0)};
+ back.onclick=()=>{d.close();sel=w.first;ym=sel.slice(0,7);put(null)};
+ f.append(mk("p","","只改這個月，其他月份還是每月第一個週五晚上九點。"),tw,l,err,go,en);if(items["wd-"+w.m])en.append(back);else{const no=mk("button","","取消");no.onclick=()=>d.close();en.append(no)}en.append(yes)}
 
 // ── 畫面 ──
 let page=0,ym=today_().slice(0,7),sel=today_(),find="",form=null,draft=null;
@@ -182,7 +192,7 @@ function check(on,label,fn){const b=mk("button","ck"),i=mk("i");b.setAttribute("
 function row({x,d,done},when){const r=mk("div","ev"+(done?" dn":"")),t=mk("button","tx",x.t),more=[when,say(x),x.n].filter(Boolean).join("・");
  if(x.k==="t")r.append(check(done,x.t+"，做完了",()=>tick(x,d)));if(x.h||x.k!=="t")r.append(mk("span","hr"+(x.h?"":" al"),x.h||"整天"));
  if(more)t.append(mk("small","",more));t.onclick=()=>edit(x.k,x,d);r.append(t);return r}
-function autoRow(a){const r=mk("div","ev"),t=mk("button","tx",a.t);t.append(mk("small","",a.go==="m"?"到百萬富翁 ›":"到忘憂林 ›"));t.onclick=()=>{tab(a.go);scrollTo(0,0)};r.append(mk("span","hr al","提醒"),t);return r}
+function autoRow(a){const r=mk("div","ev"),t=mk("button","tx",a.t);t.append(mk("small","",a.w?(a.w.off?"這個月不提醒":a.w.h+" 通知")+"，點這裡可以改日期 ›":"到百萬富翁 ›"));t.onclick=()=>{if(a.w)return weighSet(a.w);tab(a.go);scrollTo(0,0)};r.append(mk("span","hr al","提醒"),t);return r}
 function dayCard(title,d,none){const c=mk("div","cd"),l=[...auto(d).map(autoRow),...mine(d).map(e=>row(e))];c.append(mk("h3","",title),...(l.length?l:[mk("p","no",none)]));return c}
 function memo(x){const m=mk("div",`mm c${x.c|0}`+(x.p?" pn":"")),t=mk("button","tx");if(x.t)t.append(mk("b","",x.t));m.append(t);t.onclick=()=>edit("n",x);
  if(x.p)m.append(ic("pin","pi"));
@@ -199,7 +209,7 @@ function cal(){const d0=today_(),[y,m]=ym.split("-").map(Number),c=mk("div","cd"
  const a=mk("button","ar"),z=mk("button","ar"),n=mk("button","","今天");a.append(ic("l"));z.append(ic("r"));a.setAttribute("aria-label","上個月");z.setAttribute("aria-label","下個月");a.onclick=()=>go(-1);z.onclick=()=>go(1);n.onclick=()=>{ym=d0.slice(0,7);sel=d0;draw()};
  h.append(a,mk("b","",`${y} 年 ${m} 月`),n,z);
  [...WK].forEach((w,i)=>g.append(mk("span",i%6?"":"hd",w)));for(let i=new Date(y,m-1,1).getDay();i;i--)g.append(mk("span"));
- const mk_=tint();for(let i=1;i<=dim(y,m-1);i++){const d=ym+"-"+p2(i),e=mine(d),b=mk("button",[workday(d)!==d?"hd":"",d===d0?"td":"",d===sel?"on":"",mk_.rec.has(d)?"pd":mk_.pre.has(d)?"pp":""].join(" ").trim(),String(i)),u=mk("u"),k=[e.some(v=>v.x.k==="e")&&"",e.some(v=>v.x.k==="t"&&!v.done)&&"todo",auto(d).length&&"auto"].filter(v=>v!==false&&v!==0);
+ const mk_=tint();for(let i=1;i<=dim(y,m-1);i++){const d=ym+"-"+p2(i),e=mine(d),b=mk("button",[workday(d)!==d?"hd":"",d===d0?"td":"",d===sel?"on":"",mk_.rec.has(d)?"pd":mk_.pre.has(d)?"pp":""].join(" ").trim(),String(i)),u=mk("u"),k=[e.some(v=>v.x.k==="e")&&"",e.some(v=>v.x.k==="t"&&!v.done)&&"todo",due(d)>0&&"auto"].filter(v=>v!==false&&v!==0);
   k.forEach(v=>u.append(mk("s",v)));b.append(u);b.setAttribute("aria-label",nice(d)+(k.length?"，有事情":"")+(mk_.rec.has(d)?"，月經":mk_.pre.has(d)?"，預估月經":""));b.setAttribute("aria-pressed",d===sel);b.onclick=()=>{sel=d;draw()};g.append(b)}
  const lg=mk("div","lg");for(const[k,t]of[["","行程"],["todo","待辦"],["auto","自動提醒"],...(cyc()&&cyc().on?[["pd","月經"],["pp","預估"]]:[])]){const s=mk("span");s.append(mk("s",k),t);lg.append(s)}
  c.append(h,g,lg);return[c,dayCard(nice(sel),sel,"這天沒有行程。按右下角的＋新增。"),flowCard()]}
@@ -287,7 +297,7 @@ function locker(){
 // ── 首頁那一行：只有件數 ──
 const pc=mk("button");pc.id="pcount";pc.hidden=true;pc.onclick=()=>{page=0;tab("d");scrollTo(0,0)};{const dt=document.getElementById("dt");if(dt)dt.after(pc)}
 function home(){const d=today_();let n;if(state==="locked"){const o=get(),c=o&&o.n||{};n=(c.o&&c.o[d]||0)+(c.late||0);for(const k in c.t||{})if(k<d)n+=c.t[k]}else n=mine(d).filter(x=>!x.done).length+late().length;
- n+=auto(d).length;pc.hidden=!n;pc.textContent="今天 "+n+" 件事 ›"}
+ n+=due(d);pc.hidden=!n;pc.textContent="今天 "+n+" 件事 ›"}
 
 // ── 離開太久自動鎖上；另一個分頁改了就重新讀 ──
 let left=0;document.addEventListener("visibilitychange",()=>{if(document.hidden)left=Date.now();else{if(key&&left&&Date.now()-left>IDLE)lock();else if(!form)draw()}});
@@ -296,5 +306,5 @@ const nav=document.querySelector("nav"),fit=()=>add.style.setProperty("--ph",nav
 new MutationObserver(()=>{fit();draw()}).observe(box,{attributes:true,attributeFilter:["hidden"]});
 const base=render;render=function(){base();fresh();home();if(!box.hidden&&page<2&&!form&&state==="open")draw()};
 load();draw();
-window.planBox={KEY,alarms};
+window.planBox={KEY,alarms,weigh};
 })();
