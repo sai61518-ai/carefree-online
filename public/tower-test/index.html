@@ -148,7 +148,7 @@ $("gadd").onclick=async()=>{const k=$("gk").value,v=+$("gv").value;if(!ready()||
  await sync();$("gv").value="";$("gm").textContent="已儲存，點上面的遊戲就會從這一關開始"};
 const base=tab;tab=t=>{base(t);if(t!=="g"){if(!fr.hidden)sync();fr.removeAttribute("srcdoc");fr.hidden=true;for(const x of $("gb").children)x.removeAttribute("aria-pressed")}};}
 </script><script>
-{const J=[["烏雲散開、月亮出來，卡住的事開始明朗，身邊也有人願意幫你。","把拖著的那件事往前推一步","遇到難題直接開口問人","別因為順利就粗心"],["付出過的力氣會陸續回來，只是需要一點時間。","照自己的步調把手上的事做好","給自己一句肯定","別急著要結果"],["過程會有一點起伏，但不至於翻船，穩穩划就能到。","先完成最重要的一件事","計畫留一點緩衝時間","別被小狀況影響心情"],["好運是慢慢累積的，小事做扎實就有收穫。","整理桌面或補上帳目","完成幾件小待辦","今天不適合好高騖遠"],["平安順心的一天，心放鬆，事情反而順。","幫別人一個小忙","喝杯茶，陪陪家裡的寶貝","說話留點餘地"],["現在看不清楚沒關係，等一等再決定會更好。","多蓐集資訊、多確認一次","早一點休息","重大決定和衝動消費先緩緩"]];
+{const J=[["烏雲散開、月亮出來，卡住的事開始明朗，身邊也有人願意幫你。","把拖著的那件事往前推一步","遇到難題直接開口問人","別因為順利就粗心"],["付出過的力氣會陸續回來，只是需要一點時間。","照自己的步調把手上的事做好","給自己一句肯定","別急著要結果"],["過程會有一點起伏，但不至於翻船，穩穩划就能到。","先完成最重要的一件事","計畫留一點緩衝時間","別被小狀況影響心情"],["好運是慢慢累積的，小事做扎實就有收穫。","整理桌面或補上帳目","完成幾件小待辦","今天不適合好高騖遠"],["平安順心的一天，心放鬆，事情反而順。","幫別人一個小忙","喝杯茶，陪陪家裡的寶貝","說話留點餘地"],["現在看不清楚沒關係，等一等再決定會更好。","多蒐集資訊、多確認一次","早一點休息","重大決定和衝動消費先緩緩"]];
 const base=render;render=function(){base();const f=items["f-"+today],b=$("jie");b.hidden=!f;if(!f)return;const[x,a,c,d]=J[f.i]||J[0];b.replaceChildren(el("h3","解籤"),el("div",x),el("h3","今日建議"),el("div","宜："+a+"、"+c),el("div","忌："+d))};render()}
 </script><script>
 {const tick=()=>{const n=new Date();$("ck").textContent=n.toLocaleTimeString("zh-TW",{hour12:false,hour:"2-digit",minute:"2-digit"});$("dt").textContent=n.toLocaleDateString("zh-TW",{year:"numeric",month:"long",day:"numeric",weekday:"long"})};tick();setInterval(tick,1000)}
