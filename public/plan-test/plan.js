@@ -88,8 +88,9 @@ let list=[],state="open",key=null,salt=null,bad=false,saving=Promise.resolve(),b
 const b64=b=>{let s="";for(const x of new Uint8Array(b))s+=String.fromCharCode(x);return btoa(s)},un=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const get=()=>{let r=null;try{r=localStorage.getItem(KEY);return JSON.parse(r)}catch(e){broken=true;try{if(r)localStorage.setItem(KEY+"-bad",r)}catch(x){}return null}}; // 讀不出來的那份另外留著
 const derive=async(pw,s)=>crypto.subtle.deriveKey({name:"PBKDF2",hash:"SHA-256",salt:s,iterations:310000},await crypto.subtle.importKey("raw",new TextEncoder().encode(pw.normalize("NFKC")),"PBKDF2",false,["deriveKey"]),{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
+const SPAN=365; // 一個行程最多跨幾天
 // 只收認得的欄位，壞掉的一筆不會拖垮整頁
-function clean(l){return(Array.isArray(l)?l:[]).filter(x=>x&&typeof x.id==="string"&&(x.k==="h"?isDay(x.d)&&Number.isInteger(x.f)&&x.f>=0&&x.f<5&&(x.x===undefined||typeof x.x==="string"):x.k==="c"||x.k==="m"?x.k==="c"||(isDay(x.d)&&(!x.e||(isDay(x.e)&&x.e>=x.d))):x.k==="n"?typeof x.x==="string"&&typeof x.t==="string":(x.k==="e"||x.k==="t")&&typeof x.t==="string"&&isDay(x.d))).map(x=>{if(x.r!=="c"&&!x.q)return x;const{q,...o}=x;if(x.r!=="c")return o;const g=rule(q);return g?{...o,r:"c",q:g}:{...o,r:""}})}
+function clean(l){return(Array.isArray(l)?l:[]).filter(x=>x&&typeof x.id==="string"&&(x.k==="h"?isDay(x.d)&&Number.isInteger(x.f)&&x.f>=0&&x.f<5&&(x.x===undefined||typeof x.x==="string"):x.k==="c"||x.k==="m"?x.k==="c"||(isDay(x.d)&&(!x.e||(isDay(x.e)&&x.e>=x.d))):x.k==="n"?typeof x.x==="string"&&typeof x.t==="string":(x.k==="e"||x.k==="t")&&typeof x.t==="string"&&isDay(x.d))).map(x=>{if(x.y!==undefined||x.z!==undefined){const{y,z,...o}=x;x=o;if(o.k==="e"){if(Number.isInteger(y)&&y>0&&y<=SPAN)x.y=y;if(/^([01]\d|2[0-3]):[0-5]\d$/.test(z))x.z=z}}if(x.r!=="c"&&!x.q)return x;const{q,...o}=x;if(x.r!=="c")return o;const g=rule(q);return g?{...o,r:"c",q:g}:{...o,r:""}})}
 // 自訂重複 q：n 每幾個、f 單位（d 天 w 週 m 月 y 年）、w 星期幾、o 第幾個（-1 最後）、b 月份用 w 星期或 d 幾號、a 幾號
 function rule(q){if(!q||typeof q!=="object")return null;const nums=(l,ok)=>[...new Set((Array.isArray(l)?l:[]).filter(v=>Number.isInteger(v)&&ok(v)))].sort((a,b)=>a-b);
  const g={n:Number.isInteger(q.n)&&q.n>=1&&q.n<=12?q.n:1,f:"dwmy".includes(q.f)&&q.f?q.f:"m",b:q.b==="d"?"d":"w",w:nums(q.w,v=>v>=0&&v<=6),o:nums(q.o,v=>v===-1||(v>=1&&v<=4)),a:nums(q.a,v=>v>=1&&v<=31)};
@@ -117,7 +118,7 @@ function rings(){const m=new Map(),now_=Date.now(),d0=today_(),put=(t,o)=>{if(t>
 // 交給通知用。有設密碼就只說幾件，不寫名稱，因為通知的字是另外存的、沒有加密
 function alarms(){const T=(at,title,body)=>({at,id:"plan-"+Math.round(at/6e4),title,body,go:"d"}),hide=(at,n)=>T(at,"不忘島有 "+n+" 件行程","打開不忘島看看。");
  if(state==="locked"){const o=get(),a=o&&o.n&&o.n.a;return(Array.isArray(a)?a:[]).map(([t,n])=>hide(t,n))}
- const line=({x,d})=>nice(d)+(x.h?" "+x.h:"");
+ const line=({x,d})=>x.y?spanText(x,d):nice(d)+(x.h?" "+x.h:"")+(x.z?" 到 "+x.z:"");
  return rings().map(({at:t,l})=>{if(key)return hide(t,l.length);const r=l.filter(Boolean);if(!r.length)return T(t,"不忘島提醒","過兩天的事，可以先準備了。");
   return r.length<2?T(t,r[0].x.t,line(r[0])+(r[0].x.n?"・"+r[0].x.n:"")):T(t,r.length+" 件事要提醒你",r.map(o=>o.x.t+"，"+line(o)).join("\n"))})}
 // ── 月經紀錄 ── 設定 {k:"c",on,al}；每一次 {k:"m",d 開始,e 結束,w 量,s 不舒服,n 備註}
@@ -167,7 +168,11 @@ function hits(x,d){if(d<x.d||(x.u&&d>x.u))return false;if(x.r==="c")return fits(
  if(x.r==="d")return true;if(x.r==="w")return a.getDay()===b.getDay();const end=dim(b.getFullYear(),b.getMonth()),same=Math.min(a.getDate(),end)===b.getDate();
  return x.r==="m"?same:a.getMonth()===b.getMonth()&&same}
 const isDone=(x,d)=>!!(x.o&&x.o.includes(x.r?d:"1"));
-const mine=d=>list.filter(x=>(x.k==="e"||x.k==="t")&&hits(x,d)).map(x=>({x,d,done:x.k==="t"&&isDone(x,d)})).sort((a,b)=>(a.x.h||"").localeCompare(b.x.h||"")||a.x.t.localeCompare(b.x.t));
+// 跨日行程：y 是多跨幾天、z 是結束時間。i 是這天是第幾天（0 是開始那天）；半夜十二點整結束的不算到隔天
+const covers=(x,d)=>{const n=(x.y||0)-(x.y&&x.z==="00:00"?1:0),o=[];if(!x.r){const i=d<x.d?-1:gapD(x.d,d);return i>=0&&i<=n?[i]:o}for(let i=n;i>=0;i--)if(hits(x,shift(d,-i)))o.push(i);return o};
+const mine=d=>list.flatMap(x=>x.k==="e"||x.k==="t"?covers(x,d).map(i=>({x,d:shift(d,-i),i,done:x.k==="t"&&isDone(x,d)})):[]).sort((a,b)=>(a.i?"":a.x.h||"").localeCompare(b.i?"":b.x.h||"")||a.x.t.localeCompare(b.x.t));
+// 「1/2 22:00 到 1/3 02:00」；同一天結束的只寫「到 23:00」
+const spanText=(x,d)=>x.y?md(d)+(x.h?" "+x.h:"")+" 到 "+md(shift(d,x.y))+(x.z?" "+x.z:""):x.z?"到 "+x.z:"";
 const late=()=>{const t=today_();return list.filter(x=>x.k==="t"&&!x.r&&x.d<t&&!isDone(x,x.d)).sort((a,b)=>a.d<b.d?-1:1)};
 // 自動帶入：還沒繳的信用卡、每月第一個週五秤體重。點了會到那座島
 const autoBills=()=>{const m=new Map();try{for(const c of all("c")){const last=ymd(now.getFullYear(),now.getMonth(),c.close)<today?0:-1;
@@ -211,8 +216,8 @@ const body=mk("div"),seek=mk("input","fd");seek.type="search";seek.placeholder="
 const change=(id,f)=>{list=list.map(x=>x.id===id?f({...x}):x);return persist()};
 const tick=(x,d)=>change(x.id,y=>{const k=y.r?d:"1",o=new Set(y.o||[]);o.has(k)?o.delete(k):o.add(k);y.o=[...o];return y});
 function check(on,label,fn){const b=mk("button","ck"),i=mk("i");b.setAttribute("role","checkbox");b.setAttribute("aria-checked",on);b.setAttribute("aria-label",label);if(on)i.append(ic("ok"));b.append(i);b.onclick=fn;return b}
-function row({x,d,done},when){const r=mk("div","ev"+(done?" dn":"")),t=mk("button","tx",x.t),more=[when,say(x),x.n].filter(Boolean).join("・");
- if(x.k==="t")r.append(check(done,x.t+"，做完了",()=>tick(x,d)));if(x.h||x.k!=="t")r.append(mk("span","hr"+(x.h?"":" al"),x.h||"整天"));
+function row({x,d,i=0,done},when){const r=mk("div","ev"+(done?" dn":"")),t=mk("button","tx",x.t),end=i>0&&i===x.y&&x.z,hr=i?end?x.z:"":x.h,more=[when,spanText(x,d),x.y>1&&`第 ${i+1} 天`,say(x),x.n].filter(Boolean).join("・");
+ if(x.k==="t")r.append(check(done,x.t+"，做完了",()=>tick(x,d)));if(hr||x.k!=="t"){const h=mk("span","hr"+(hr?"":" al"),hr||"整天");if(end)h.append(mk("small","","結束"));r.append(h)}
  if(more)t.append(mk("small","",more));t.onclick=()=>edit(x.k,x,d);r.append(t);return r}
 function autoRow(a){const r=mk("div","ev"),t=mk("button","tx",a.t);t.append(mk("small","",a.w?(a.w.off?"這個月不提醒":a.w.h+" 通知")+"，點這裡可以改日期 ›":"到百萬富翁 ›"));t.onclick=()=>{if(a.w)return weighSet(a.w);tab(a.go);scrollTo(0,0)};r.append(mk("span","hr al","提醒"),t);return r}
 function dayCard(title,d,none){const c=mk("div","cd"),l=[...auto(d).map(autoRow),...mine(d).map(e=>row(e))];c.append(mk("h3","",title),...(l.length?l:[mk("p","no",none)]));return c}
@@ -263,9 +268,9 @@ const inp=(type,v)=>{const i=mk("input");i.type=type;i.value=v||"";return i};
 // 打到一半不小心關掉，下次按＋會接回來
 function edit(kind,x,day){const old=x;let k=kind;const v=x?{...x}:draft||{t:"",d:day,c:0};if(!x&&draft){k=draft.k;draft=null}
  let gone=false;const[d,f]=sheet(x?"修改":"新增",save),sg=mk("div","sg"),area=mk("div"),err=mk("p","err"),en=mk("div","en"),no=mk("button","","取消"),yes=mk("button","go","儲存");yes.type="submit";err.setAttribute("role","alert");
- const title=inp("text",v.t);title.maxLength=80;const date=inp("date",v.d||day||today_()),hour=inp("time",v.h),until=inp("date",v.u),note=inp("text",v.n),rep=mk("select"),bell=mk("select"),text=mk("textarea"),ls=inp("checkbox"),pin=inp("checkbox");note.maxLength=200;
+ const title=inp("text",v.t);title.maxLength=80;const date=inp("date",v.d||day||today_()),hour=inp("time",v.h),endD=inp("date",v.y?shift(v.d,v.y):""),endT=inp("time",v.z),until=inp("date",v.u),note=inp("text",v.n),rep=mk("select"),bell=mk("select"),text=mk("textarea"),ls=inp("checkbox"),pin=inp("checkbox");note.maxLength=200;
  rep.append(...[["不重複",""],["每天","d"],["每週","w"],["每月","m"],["每年","y"],["自己設定…","c"]].map(o=>new Option(...o)));rep.value=v.r||"";text.value=v.x||"";text.maxLength=5000;ls.checked=!!v.l;pin.checked=!!v.p;let c=v.c|0;
- const names={e:"行程",t:"待辦",n:"備忘"},untilF=field("重複到（可不填）",until),dateF=field("日期",date),ru=mk("div","ru");
+ const names={e:"行程",t:"待辦",n:"備忘"},untilF=field("重複到（可不填）",until),dateF=field("日期",date),hourF=field("時間（可不填）",hour),ru=mk("div","ru");
  // 自己設定：先照選的那天帶入，例如選到第一個週五就帶「每月第一個週五」
  let q=v.q?structuredClone(v.q):null;const guess=()=>{const t=at(isDay(date.value)?date.value:today_()),n=Math.ceil(t.getDate()/7);return{n:1,f:"m",b:"w",w:[t.getDay()],o:[n>4?-1:n],a:[t.getDate()]}};
  const pv=mk("p","pv"),peek=()=>{if(rep.value!=="c")return;const g=rule(q),x={r:"c",q:g,d:date.value,u:until.value};if(!g||!isDay(x.d)){pv.textContent=g?"還沒選日期。":"還沒選好，至少各點一個。";return}
@@ -273,33 +278,41 @@ function edit(kind,x,day){const old=x;let k=kind;const v=x?{...x}:draft||{t:"",d
  const chips=(cols,l,pick,multi)=>{const g=mk("div","cs");g.style.gridTemplateColumns=`repeat(${cols},minmax(0,1fr))`;for(const[t,val,name]of l){const b=mk("button","",t);if(name)b.setAttribute("aria-label",name);const on=()=>multi?q[pick].includes(val):q[pick]===val;b.setAttribute("aria-pressed",on());
   b.onclick=()=>{if(multi){q[pick]=on()?q[pick].filter(y=>y!==val):[...q[pick],val];b.setAttribute("aria-pressed",on());peek()}else{q[pick]=val;rules()}};g.append(b)}return g};
  const wk=()=>chips(7,[...WK].map((t,i)=>[t,i,"星期"+t]),"w",true);
- function rules(){const c=rep.value==="c";ru.hidden=!c;untilF.hidden=!rep.value;dateF.firstChild.textContent=c?"從哪天開始":"日期";if(!c)return;if(!q)q=guess();
+ function rules(){const c=rep.value==="c";ru.hidden=!c;untilF.hidden=!rep.value;dateF.firstChild.textContent=c?"從哪天開始":k==="e"?"開始日期":"日期";hourF.firstChild.textContent=k==="e"?"開始時間（可不填）":"時間（可不填）";ends();if(!c)return;if(!q)q=guess();
   const iv=mk("div","iv"),n=mk("select"),f=mk("select");n.setAttribute("aria-label","每幾個");f.setAttribute("aria-label","單位");for(let i=1;i<=12;i++)n.append(new Option(i,i));for(const o of[["天","d"],["週","w"],["個月","m"],["年","y"]])f.append(new Option(...o));n.value=q.n;f.value=q.f;n.onchange=()=>{q.n=+n.value;peek()};f.onchange=()=>{q.f=f.value;rules()};iv.append("每",n,f);
   const o=[iv];if(q.f==="w")o.push(mk("p","hd2","星期幾（可以多選）"),wk());
   if(q.f==="m"){o.push(chips(2,[["照星期幾","w"],["照幾號","d"]],"b"));if(q.b==="w")o.push(mk("p","hd2","第幾個（可以多選）"),chips(5,[["第一",1],["第二",2],["第三",3],["第四",4],["最後",-1]],"o",true),mk("p","hd2","星期幾（可以多選）"),wk());
    else o.push(mk("p","hd2","幾號（可以多選，那個月沒有的話算最後一天）"),chips(7,Array.from({length:31},(_,i)=>[i+1,i+1,i+1+" 號"]),"a",true))}
   ru.replaceChildren(...o,pv);peek()}
+ // 結束：日期空著就是同一天。結束時間比開始早，自動當成隔天；改開始日期時，結束日期跟著移
+ const len=mk("p","hd2");let autoEnd=false,from=date.value;const extra=()=>isDay(date.value)&&isDay(endD.value)?gapD(date.value,endD.value):0,ends=()=>{
+  if(!endD.value||autoEnd){autoEnd=!!(isDay(date.value)&&hour.value&&endT.value&&endT.value<=hour.value);endD.value=autoEnd?shift(date.value,1):""}
+  const n=extra();len.textContent=n>0?(rep.value?"每次":"")+(n===1&&hour.value&&endT.value&&endT.value<=hour.value?"到隔天 "+endT.value+" 結束。":`共 ${n+1} 天，行事曆每一天都會顯示。`)+(bell.value?"提醒照開始的時間算。":""):"";len.hidden=!len.textContent};
+ endD.addEventListener("change",()=>{autoEnd=false;ends()});endT.addEventListener("change",ends);hour.addEventListener("change",ends);
+ date.addEventListener("change",()=>{if(!isDay(date.value))return;if(isDay(endD.value)&&isDay(from))endD.value=shift(date.value,gapD(from,endD.value));from=date.value;ends()});
  // 提醒我：有填時間和整天的選項不同
  const hint=mk("p","hd2"),bells=()=>{const was=bell.options.length?bell.value:v.al||"",l=hour.value?[["不提醒",""],["準時","0"],["10 分鐘前","10"],["1 小時前","60"],["前一天晚上 9 點","day"]]:[["不提醒",""],["當天早上 8 點","am"],["前一天晚上 9 點","day"]];
   bell.replaceChildren(...l.map(o=>new Option(...o)));bell.value=l.some(o=>o[1]===was)?was:hour.value?"0":"am";tell()},tell=()=>{hint.textContent=bell.value&&window.notifyOn&&!window.notifyOn()?"手機通知還沒開。存好後到「百萬富翁 → 設定」按「開啟通知」，才會收到。":"";hint.hidden=!hint.textContent};
- bell.onchange=tell;hour.addEventListener("change",bells);const bellF=field("提醒我",bell);bellF.hidden=!window.notifySync;
+ bell.onchange=()=>{tell();ends()};hour.addEventListener("change",bells);const bellF=field("提醒我",bell);bellF.hidden=!window.notifySync;
  rep.onchange=rules;date.addEventListener("change",peek);until.addEventListener("change",peek);
  const lay=()=>{[...sg.children].forEach(b=>b.setAttribute("aria-pressed",b.dataset.k===k));title.placeholder=k==="n"?"標題（可不填）":k==="t"?"要做什麼":"例如：看牙醫";
   if(k==="n"){const co=mk("div","co");["黃","粉紅","藍","綠","紫","白"].forEach((n,i)=>{const b=mk("button");b.setAttribute("aria-label",n+"色便條紙");b.style.background=["#fff0a8","#ffd3dc","#cdeefb","#d6f2c4","#e6dcfa","#fffdf6"][i];b.setAttribute("aria-pressed",i===c);b.onclick=()=>{c=i;[...co.children].forEach((y,j)=>y.setAttribute("aria-pressed",j===i))};co.append(b)});
    const a=mk("label","sw"),b=mk("label","sw");a.append(ls,"做成清單，每一行可以打勾");b.append(pin,"釘選，也放在「今天」");area.replaceChildren(field("標題",title),field("內容",text),co,a,b)}
-  else{const w=mk("div","tw"),z=mk("div","tw");w.append(dateF,field("時間（可不填）",hour));z.append(field("重複",rep),untilF);area.replaceChildren(field("名稱",title),w,z,ru,bellF,hint,field("備註（可不填）",note));rules();bells()}};
+  else{const w=mk("div","tw"),z=mk("div","tw"),e=mk("div","tw");w.append(dateF,hourF);e.append(field("結束日期（可不填）",endD),field("結束時間（可不填）",endT));e.hidden=k!=="e";z.append(field("重複",rep),untilF);area.replaceChildren(field("名稱",title),w,e,...(k==="e"?[len]:[]),z,ru,bellF,hint,field("備註（可不填）",note));rules();bells();ends()}};
  for(const n of x?(x.k==="n"?[]:["e","t"]):["e","t","n"]){const b=mk("button","",names[n]);b.dataset.k=n;b.onclick=()=>{k=n;lay()};sg.append(b)}
  if(sg.children.length)f.append(sg);f.append(area,err,en);
  if(x){const rm=mk("button","rm","刪除");rm.onclick=()=>{if(rm.textContent==="刪除"){rm.textContent=x.r?"全部刪除？":"確定刪除";return}gone=true;list=list.filter(y=>y.id!==x.id);d.close();persist()};en.append(rm)}
  no.onclick=()=>{gone=true;d.close()};en.append(no,yes);
- const read=()=>k==="n"?{k,t:title.value.trim(),x:text.value.replace(/\s+$/,""),c,l:ls.checked?1:0,p:pin.checked?1:0,u:Date.now()}:{k,t:title.value.trim(),d:date.value,h:hour.value,r:rep.value,u:rep.value?until.value:"",n:note.value.trim(),al:bell.value,...(rep.value==="c"?{q:rule(q)||q}:{})};
+ const read=()=>k==="n"?{k,t:title.value.trim(),x:text.value.replace(/\s+$/,""),c,l:ls.checked?1:0,p:pin.checked?1:0,u:Date.now()}:{k,t:title.value.trim(),d:date.value,h:hour.value,r:rep.value,u:rep.value?until.value:"",n:note.value.trim(),al:bell.value,...(k==="e"?{y:extra(),z:endT.value}:{}),...(rep.value==="c"?{q:rule(q)||q}:{})};
  d.left=()=>{if(gone||old)return;const r=read();if(r.t||r.x||r.n)draft=r};
  function save(){const r=read(),say=(t,e)=>{err.textContent=t;e.focus();err.scrollIntoView({block:"nearest"})};
-  if(k==="n"){if(!r.t&&!r.x.trim())return say("還沒寫內容。",text)}else{if(!r.t)return say("還沒寫名稱。",title);if(!isDay(r.d))return say("還沒選日期。",date);if(r.u&&r.u<r.d)return say("結束日期比開始早。",until);if(r.r==="c"){if(!rule(r.q))return say("重複的規則還沒選好，至少各點一個。",rep);if(!coming(r,r.d,1).length)return say("這段期間沒有符合的日子。",until)}}
+  if(k==="n"){if(!r.t&&!r.x.trim())return say("還沒寫內容。",text)}else{if(!r.t)return say("還沒寫名稱。",title);if(!isDay(r.d))return say("還沒選日期。",date);if(r.u&&r.u<r.d)return say("「重複到」的日期比開始早。",until);
+   if(k==="e"){if(r.y<0)return say("結束日期比開始早。",endD);if(r.y>SPAN)return say("一個行程最多一年，請檢查結束日期。",endD);if(!r.y&&r.h&&r.z&&r.z<=r.h)return say("結束時間要比開始晚。如果是隔天，請改結束日期。",endT);
+    if(r.r&&r.y){const l=coming({...r,q:rule(r.q)},r.d,14);if(l.some((d,i)=>i&&gapD(l[i-1],d)<r.y))return say("每次跨的天數比重複的間隔還長，會疊在一起。",endD)}}if(r.r==="c"){if(!rule(r.q))return say("重複的規則還沒選好，至少各點一個。",rep);if(!coming(r,r.d,1).length)return say("這段期間沒有符合的日子。",until)}}
   // 改了日期或重複方式，打過的勾就不算了；清單只留還在的那幾行
   let o=old&&old.o||[];if(k==="n")o=o.filter(s=>r.x.split("\n").includes(s));else if(old&&(old.d!==r.d||(old.r||"")!==r.r||JSON.stringify(old.q)!==JSON.stringify(r.q)||k!=="t"))o=[];
-  const e={...r,id:old?old.id:uid()};if(o.length)e.o=o;gone=true;list=old?list.map(y=>y.id===old.id?e:y):[...list,e];
-  if(k==="n"){if(page===1)page=2}else if(page===2)page=1;if(k!=="n"&&page===1){sel=r.r==="c"?coming(r,r.d,1)[0]:r.d;ym=sel.slice(0,7)}
+  const e={...r,id:old?old.id:uid()};if(!e.y)delete e.y;if(!e.z)delete e.z;if(o.length)e.o=o;gone=true;list=old?list.map(y=>y.id===old.id?e:y):[...list,e];
+  if(k==="n"){if(page===1)page=2}else if(page===2)page=1;if(k!=="n"&&page===1&&!(old&&mine(sel).some(o=>o.x.id===e.id))){sel=r.r==="c"?coming(r,r.d,1)[0]:r.d;ym=sel.slice(0,7)}
   find=seek.value=k==="n"?"":find;d.close();persist()}
  lay()}
 
