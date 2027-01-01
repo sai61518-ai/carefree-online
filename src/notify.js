@@ -1,11 +1,11 @@
 import { DurableObject } from "cloudflare:workers";
 import { newKeys, signJwt, encrypt, unb64 } from "./push.js";
 
-// 提醒通知。每支手機一個 Notify，只存：推播地址、要提醒的時間、代號（種類＋日期）。
+// 提醒通知。每支手機一個 Notify，只存：推播地址、要提醒的時間、代號（種類＋日期；行程只有時間）。
 // 卡片名稱、金額、寵物資料都不會送來，通知上的字由手機自己補上。
 const HOSTS = /(^|\.)(push\.apple\.com|fcm\.googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com)$/;
 const MAX = 80, LATE = 24 * 3600 * 1000, RETRY = 5 * 60 * 1000, TRIES = 6, YEAR = 400 * 24 * 3600 * 1000;
-const ID = /^(bill-\d{4}-\d\d-\d\d|weight-\d{4}-\d\d)$/;
+const ID = /^(bill-\d{4}-\d\d-\d\d|weight-\d{4}-\d\d|plan-\d{7,9})$/;
 
 function cleanSub(s, env) {
   try {

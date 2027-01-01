@@ -1,0 +1,1287 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>數織</title>
+<meta name="claude:search" content="數織（Nonogram、繪圖方塊）益智遊戲：依每列每欄的數字提示塗黑格子，解出一張黑白像素圖。題目從 5×5 到 30×30，可打叉、做筆記，進度存在這台裝置。">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<style>
+/* 版面概念：全螢幕工作檯。上方是題目資訊列，中間是可縮放、可平移的格盤（行列提示固定在邊緣），下方是大尺寸觸控工具列。
+   色系取自靛藍染布與冷調方格紙：填色用深靛，打叉用灰藍，只有「模式選取」與「十字輔助線」使用強調色。 */
+:root {
+  --bg: #E9EDF3;
+  --surface: #F6F8FB;
+  --raised: #FFFFFF;
+  --line: #CBD2DE;
+  --cell: #FBFCFE;
+  --cell-alt: #EDF1F8;
+  --clue-bg: #DFE5EE;
+  --clue-alt: rgba(28, 43, 90, 0.06);
+  --grid: #CDD4E0;
+  --grid-strong: #7C88A2;
+  --ink: #1C2B5A;
+  --mark: #6F7B96;
+  --fg: #18203A;
+  --fg-muted: #566079;
+  --clue: #222C48;
+  --clue-done: #9AA3B7;
+  --accent: #2C4799;
+  --accent-fg: #FFFFFF;
+  --hl: rgba(44, 71, 153, 0.14);
+  --bad: #C0392F;
+  --good: #17805A;
+  --scrim: rgba(14, 19, 34, 0.5);
+  --note1: #D9811A;
+  --note2: #12908A;
+  --note3: #C23F7C;
+  --font-ui: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  --font-num: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0E1322;
+    --surface: #171E33;
+    --raised: #1E2744;
+    --line: #2C3658;
+    --cell: #131A2E;
+    --cell-alt: #181F3A;
+    --clue-bg: #1B2340;
+    --clue-alt: rgba(150, 170, 255, 0.07);
+    --grid: #2C3658;
+    --grid-strong: #5B6890;
+    --ink: #E4EAFF;
+    --mark: #7783A8;
+    --fg: #E6EAF5;
+    --fg-muted: #9AA6C4;
+    --clue: #D5DCF2;
+    --clue-done: #5A6585;
+    --accent: #7C9BFF;
+    --accent-fg: #0E1322;
+    --hl: rgba(124, 155, 255, 0.18);
+    --bad: #FF7A7A;
+    --good: #5FD3A0;
+    --scrim: rgba(3, 6, 14, 0.62);
+    --note1: #FFB454;
+    --note2: #4FD1BC;
+    --note3: #FF7FB0;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0E1322;
+  --surface: #171E33;
+  --raised: #1E2744;
+  --line: #2C3658;
+  --cell: #131A2E;
+  --cell-alt: #181F3A;
+  --clue-bg: #1B2340;
+  --clue-alt: rgba(150, 170, 255, 0.07);
+  --grid: #2C3658;
+  --grid-strong: #5B6890;
+  --ink: #E4EAFF;
+  --mark: #7783A8;
+  --fg: #E6EAF5;
+  --fg-muted: #9AA6C4;
+  --clue: #D5DCF2;
+  --clue-done: #5A6585;
+  --accent: #7C9BFF;
+  --accent-fg: #0E1322;
+  --hl: rgba(124, 155, 255, 0.18);
+  --bad: #FF7A7A;
+  --good: #5FD3A0;
+  --scrim: rgba(3, 6, 14, 0.62);
+  --note1: #FFB454;
+  --note2: #4FD1BC;
+  --note3: #FF7FB0;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-block: 10px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  background: var(--bg);
+  color: var(--fg);
+  font: 400 15px/1.5 var(--font-ui);
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+  overscroll-behavior: none;
+}
+button { font: inherit; color: inherit; }
+.screen { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+
+/* ---------- 按鈕 ---------- */
+.btn {
+  min-height: 48px;
+  padding: 0 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--fg);
+  font-weight: 500;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.btn svg { width: 20px; height: 20px; flex: none; }
+.btn:disabled { opacity: 0.4; cursor: default; }
+.btn:focus-visible, .card:focus-visible, .tile:focus-visible, .switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn.primary { background: var(--accent); color: var(--accent-fg); border-color: transparent; }
+.btn.danger { color: var(--bad); }
+.btn.block { width: 100%; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface); }
+.seg .btn { border: 0; border-radius: 0; background: transparent; }
+.seg .btn + .btn { border-left: 1px solid var(--line); }
+.seg .btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); }
+
+/* ---------- 題目列表 ---------- */
+#home { overflow-y: auto; touch-action: pan-y; -webkit-overflow-scrolling: touch; }
+.home-inner { width: 100%; max-width: 780px; margin: 0 auto; padding-block: 18px 32px; display: flex; flex-direction: column; gap: 28px; }
+.brand { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+.brand h1 { margin: 0; font: 700 38px/1.1 var(--font-ui); letter-spacing: 0.14em; }
+.brand p { margin: 0; color: var(--fg-muted); }
+.group-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin: 0 0 12px; }
+.group-head h2 { margin: 0; font-size: 19px; font-weight: 700; }
+.group-head small { color: var(--fg-muted); }
+.group-head .count { margin-left: auto; font-family: var(--font-num); font-size: 14px; font-variant-numeric: tabular-nums; color: var(--fg-muted); }
+.thumb { display: block; width: 100%; height: 100%; image-rendering: pixelated; background: var(--cell); }
+.card {
+  display: flex; align-items: center; gap: 16px; width: 100%; min-height: 64px; padding: 12px; text-align: left;
+  border: 1px solid var(--line); border-radius: 14px; background: var(--surface); cursor: pointer; touch-action: manipulation;
+}
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.card .tb { width: 84px; height: 84px; flex: none; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.card .meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.card .meta b { font-size: 17px; }
+.card .meta small { color: var(--fg-muted); font-family: var(--font-num); }
+.mosaic { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; max-width: 520px; transition: gap 0.4s; }
+.mosaic.complete { gap: 0; }
+.tile { position: relative; aspect-ratio: 1 / 1; padding: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--cell); cursor: pointer; touch-action: manipulation; }
+.mosaic.complete .tile { border-radius: 0; border-color: transparent; }
+.mosaic.complete .tile .chip { opacity: 0; }
+.chip {
+  position: absolute; left: 8px; bottom: 8px; max-width: calc(100% - 16px); padding: 3px 10px; border-radius: 999px;
+  background: var(--raised); color: var(--fg); border: 1px solid var(--line); font-size: 13px; font-weight: 500; line-height: 1.5;
+  display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; transition: opacity 0.3s;
+}
+.chip::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--clue-done); flex: none; }
+.chip[data-s="doing"]::before { background: var(--accent); }
+.chip[data-s="done"]::before { background: var(--good); }
+.status { font-size: 13px; color: var(--fg-muted); display: inline-flex; align-items: center; gap: 6px; }
+.status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--clue-done); }
+.status[data-s="doing"]::before { background: var(--accent); }
+.status[data-s="done"]::before { background: var(--good); }
+
+/* ---------- 遊玩畫面 ---------- */
+.bar { display: flex; align-items: center; gap: 12px; padding-bottom: 10px; }
+.bar .title { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.bar .title b { font-size: 17px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bar .title small { color: var(--fg-muted); font-family: var(--font-num); font-size: 12.5px; }
+.readout { text-align: right; font-family: var(--font-num); font-variant-numeric: tabular-nums; line-height: 1.25; }
+.readout .time { display: block; font-size: 21px; font-weight: 600; }
+.readout .count { display: block; font-size: 12px; color: var(--fg-muted); }
+#stage { position: relative; flex: 1; min-height: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--bg); }
+#board { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+.toast {
+  position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 32px); padding: 8px 16px; border-radius: 999px;
+  background: var(--fg); color: var(--bg); font-size: 14px; font-weight: 500; pointer-events: none; text-align: center;
+}
+.tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-top: 10px; }
+.tools .grow { flex: 1; }
+.hint { color: var(--fg-muted); font-size: 13px; }
+.notebar { display: flex; align-items: center; gap: 8px; flex: none; }
+.notebar .btn { padding: 0 12px; }
+.notechip[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
+.notechip .n { min-width: 1.6em; text-align: right; font: 500 13px var(--font-num); color: var(--fg-muted); font-variant-numeric: tabular-nums; }
+
+/* ---------- 對話框 ---------- */
+.overlay {
+  position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: var(--scrim);
+  padding: env(safe-area-inset-top, 0px) max(16px, env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px) max(16px, env(safe-area-inset-left, 0px));
+}
+.dialog { width: min(440px, 100%); max-height: 100%; overflow-y: auto; padding: 22px; border-radius: 18px; background: var(--raised); color: var(--fg); box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35); display: flex; flex-direction: column; gap: 14px; }
+.dialog h2 { margin: 0; font-size: 24px; letter-spacing: 0.1em; }
+.dialog h3 { margin: 0; font-size: 14px; color: var(--fg-muted); font-weight: 500; }
+.dialog hr { width: 100%; border: 0; border-top: 1px solid var(--line); margin: 2px 0; }
+.eyebrow { margin: 0; color: var(--fg-muted); font-size: 14px; }
+.donepic { align-self: center; width: min(220px, 60vw); aspect-ratio: 1 / 1; height: auto; image-rendering: pixelated; border: 1px solid var(--line); background: var(--cell); }
+.stats { display: flex; gap: 12px; margin: 0; }
+.stats > div { flex: 1; padding: 10px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); }
+.stats dt { font-size: 12px; color: var(--fg-muted); }
+.stats dd { margin: 0; font: 600 22px/1.3 var(--font-num); font-variant-numeric: tabular-nums; }
+.note { margin: 0; padding: 10px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); font-size: 14px; }
+.actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.actions .btn { flex: 1; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 52px; cursor: pointer; }
+.row span { display: flex; flex-direction: column; font-weight: 500; }
+.row small { color: var(--fg-muted); font-weight: 400; font-size: 13px; line-height: 1.4; }
+.switch { appearance: none; -webkit-appearance: none; width: 52px; height: 30px; flex: none; position: relative; border: 0; border-radius: 15px; background: var(--line); cursor: pointer; transition: background 0.15s; }
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: var(--raised); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35); transition: transform 0.15s; }
+.switch:checked { background: var(--accent); }
+.switch:checked::after { transform: translateX(22px); }
+
+@media (max-width: 900px) {
+  .notechip .nm { display: none; }
+}
+@media (max-width: 640px) {
+  .btn .lbl { display: none; }
+  .btn.keep .lbl { display: inline; }
+  .hint { display: none; }
+  .brand h1 { font-size: 32px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mosaic, .chip, .switch, .switch::after { transition: none; }
+}
+</style>
+
+<main id="home" class="screen">
+  <div class="home-inner">
+    <header class="brand">
+      <h1>數織</h1>
+      <p id="lvTotal"></p>
+    </header>
+    <section aria-labelledby="g1">
+      <div class="group-head"><h2 id="g1">入門</h2><small>5×5 小題，用來確認操作與完成判定</small></div>
+      <div id="introList"></div>
+    </section>
+    <div id="sizeGroups" style="display:contents"></div>
+    <section aria-labelledby="g2">
+      <div class="group-head"><h2 id="g2">貓咪拼圖</h2><small>60×60 拆成 4 題，每題 30×30</small><span class="count" id="catCount">0 / 4</span></div>
+      <div class="mosaic" id="mosaic"></div>
+    </section>
+  </div>
+</main>
+
+<section id="play" class="screen" hidden>
+  <header class="bar">
+    <button class="btn" id="btnBack" type="button" aria-label="回到題目列表">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><span class="lbl keep">題目</span>
+    </button>
+    <div class="title"><b id="lvName"></b><small id="lvSize"></small></div>
+    <div class="notebar" id="noteBar" hidden>
+      <button class="btn notechip" type="button" data-note="1" aria-pressed="true" aria-label="方塊筆記"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="4" width="12" height="12" rx="2" style="fill:var(--note1)"/></svg><span class="nm">方塊</span><span class="n">0</span></button>
+      <button class="btn notechip" type="button" data-note="2" aria-pressed="false" aria-label="圓點筆記"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7" style="fill:var(--note2)"/></svg><span class="nm">圓點</span><span class="n">0</span></button>
+      <button class="btn notechip" type="button" data-note="3" aria-pressed="false" aria-label="菱形筆記"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5L17.5 10 10 17.5 2.5 10z" style="fill:var(--note3)"/></svg><span class="nm">菱形</span><span class="n">0</span></button>
+      <button class="btn" type="button" id="noteApply" title="把這組筆記轉成正式填色">轉填色</button>
+      <button class="btn" type="button" id="noteClear" title="清除這組筆記">清除</button>
+    </div>
+    <div class="readout"><span class="time" id="timeText">00:00</span><span class="count" id="countText"></span></div>
+  </header>
+  <div id="stage">
+    <canvas id="board" aria-label="數織格盤"></canvas>
+    <div class="toast" id="toast" role="status" hidden></div>
+  </div>
+  <footer class="tools">
+    <div class="seg" role="group" aria-label="操作模式">
+      <button class="btn keep" type="button" data-mode="fill" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/></svg><span class="lbl">填色</span></button>
+      <button class="btn keep" type="button" data-mode="x" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg><span class="lbl">打叉</span></button>
+      <button class="btn keep" type="button" data-mode="note" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1z"/><path d="M14 7l3 3"/></svg><span class="lbl">筆記</span></button>
+      <button class="btn keep" type="button" data-mode="pan" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></svg><span class="lbl">移動</span></button>
+    </div>
+    <button class="btn" id="btnUndo" type="button" aria-label="復原">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/></svg><span class="lbl">復原</span>
+    </button>
+    <button class="btn" id="btnRedo" type="button" aria-label="重做">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 15-6.7L21 13"/></svg><span class="lbl">重做</span>
+    </button>
+    <button class="btn" id="btnCheck" type="button" aria-label="檢查錯誤">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg><span class="lbl">檢查</span>
+    </button>
+    <span class="grow hint">單指拖曳塗格，雙指縮放與移動</span>
+    <button class="btn" id="btnFit" type="button" aria-label="縮放到完整格盤">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg><span class="lbl">全圖</span>
+    </button>
+    <button class="btn" id="btnSettings" type="button" aria-label="設定">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg><span class="lbl">設定</span>
+    </button>
+  </footer>
+</section>
+
+<div class="overlay" id="doneOv" hidden role="dialog" aria-modal="true" aria-labelledby="doneTitle">
+  <div class="dialog">
+    <p class="eyebrow" id="doneName"></p>
+    <h2 id="doneTitle">完成</h2>
+    <canvas id="donePic" class="donepic" aria-hidden="true"></canvas>
+    <dl class="stats">
+      <div><dt>這次時間</dt><dd id="doneTime">00:00</dd></div>
+      <div><dt>最佳時間</dt><dd id="doneBest">00:00</dd></div>
+    </dl>
+    <p class="note" id="doneNote" hidden></p>
+    <div class="actions">
+      <button class="btn primary" id="doneNext" type="button">下一題</button>
+      <button class="btn" id="doneHome" type="button">題目列表</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="sheetOv" hidden role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+  <div class="dialog">
+    <h2 id="sheetTitle">設定</h2>
+    <label class="row"><span>十字輔助線<small>按住格子時，標出同一列與同一欄</small></span><input class="switch" id="optGuide" type="checkbox" role="switch"></label>
+    <label class="row"><span>自動劃掉完成的提示<small>該列（欄）的填色與提示相符時，提示變淡並加上刪除線</small></span><input class="switch" id="optStrike" type="checkbox" role="switch"></label>
+    <hr>
+    <h3>開發測試</h3>
+    <button class="btn block" id="btnFillAll" type="button">填入答案（測試完成判定）</button>
+    <button class="btn block" id="btnLeaveOne" type="button">填入答案，只留最後一格</button>
+    <button class="btn block danger" id="btnReset" type="button">清除這題重來</button>
+    <button class="btn primary block" id="sheetClose" type="button">關閉</button>
+  </div>
+</div>
+
+<script>
+(function () {
+'use strict';
+
+const LEVELS = [{"id":"heart5","group":"intro","title":"小愛心","rows":[".#.#.","#####","#####",".###.","..#.."]},{"id":"s10-house","group":"s10","num":1,"title":"小屋","rows":["....##....","...####.#.","..######..",".########.","##########",".#......#.",".#.##.#.#.",".#.##.#.#.",".#.##...#.",".########."]},{"id":"s10-fish","group":"s10","num":2,"title":"小魚","rows":["..........","....###...","#..#####..","##########","####.#####","##########","#..#####..","....###...","..........",".........."]},{"id":"s10-umbrella","group":"s10","num":3,"title":"雨傘","rows":["....##....","..######..",".########.","##########","#.#.##.#.#","....##....","....##....","....##....",".#..##....","..###....."]},{"id":"s10-mushroom","group":"s10","num":4,"title":"蘑菇","rows":["...####...",".##.##.##.","#.######.#","###.##.###","##########","..######..","...#..#...","...#..#...","...####...",".........."]},{"id":"s10-cup","group":"s10","num":5,"title":"咖啡杯","rows":["...#..#...","..#..#....","...#..#...","..........","#######...","########..","#######.#.","########..",".#####....","#########."]},{"id":"s10-note","group":"s10","num":6,"title":"音符","rows":["...######.","...######.","...#....#.","...#....#.","...#....#.","...#....#.",".###..###.","####.####.","####.####.",".##...##.."]},{"id":"s10-cherry","group":"s10","num":7,"title":"櫻桃","rows":["......##..",".....##...","....###...","...#...#..","..#....#..",".###..###.","#####.####","##.##.##.#","#####.####",".###...##."]},{"id":"s10-bell","group":"s10","num":8,"title":"鈴鐺","rows":["....##....","...####...","..######..","..##.###..","..##.###..",".########.",".########.","##########","..........","....##...."]},{"id":"s15-sailboat","group":"s15","num":1,"title":"帆船","rows":[".......#.......",".......##......","......###......",".....#.###.....","....##.####....","...###.#####...","..####.######..",".#####.#######.","......#........","......#........","###############",".#############.","..###########..","...#########...","#.#.#.#.#.#.#.#"]},{"id":"s15-snail","group":"s15","num":2,"title":"蝸牛","rows":["...............","......#####....","....##.....#...","...#..####..#..","..#..#....#.#..","..#.#..##.#.#..","..#.#.#.#.#.#..","..#.#..#..#.#..","#.#..####.#.#..",".#.#.....#..#.#",".#..#####..#.#.",".###########.#.","##############.","###############","..............."]},{"id":"s15-rocket","group":"s15","num":3,"title":"火箭","rows":[".......#.......","......###......",".....#####.....",".....#...#.....",".....#.#.#.....",".....#...#.....",".....#####.....",".....#####.....","....#######....","...##.###.##...","..###.###.###..","..##..###..##..","......#.#......",".....#...#.....","......#.#......"]},{"id":"s15-apple","group":"s15","num":4,"title":"蘋果","rows":[".......#.......","......#..##....","......#.####...","...####.###....","..##########...",".#####.#######.",".####.########.","###.##########.","##.###########.","##.###########.","###.##########.",".#############.",".############..","..##########...","...###..###...."]},{"id":"s15-teapot","group":"s15","num":5,"title":"茶壺","rows":[".......#.......","......###......","....#######....","...#########...","#..#########.##","##.#########..#",".#############.","..###########..","..##########...","..###########..","..###########..","...#########...","....#######....","...#########...","..............."]},{"id":"s15-tulip","group":"s15","num":6,"title":"鬱金香","rows":["...#.......#...","...##..#..##...","...###.#.###...","...#########...","....########...","....#######....",".....#####.....",".......#.......",".......#.......","##.....#.......",".##....#.....##",".###...#...####","..####.#.#####.","....#######....","......###......"]},{"id":"s15-moon","group":"s15","num":7,"title":"月亮","rows":["....#####......","..####.........",".####.......#..",".###.......###.","####........#..","###............","###.....#......","###............","###......##....","####.....##....",".####..........",".#####......#..","..########.....","...########....",".....#####....."]},{"id":"s15-turtle","group":"s15","num":8,"title":"烏龜","rows":["...............","...............",".....#####.....","...##.#.#.##...","..#.#######.#..",".##########.#..",".#.#.#.#.#.##.#","#############..","##.#######.####","#############.#",".###########.##","..##.....##....",".###.....###...","...............","..............."]},{"id":"s20-panda","group":"s20","num":1,"title":"熊貓","rows":["....................",".####..........####.","######........######","######........######",".####..........####.","....................",".....###....###.....","....#####..#####....","....##.##..##.##....","....#####..#####....",".....###....###.....",".........##.........","........####........",".........##.........","........#..#........",".........##.........","...####......####...",".########..########.","##########.#########","####################"]},{"id":"s20-lighthouse","group":"s20","num":2,"title":"燈塔","rows":[".........##.........","........####........",".......######.......","#......#....#......#","###....#.##.#....##.","...##..#....#..##..#",".....##########.....","........####........","........#..#........","........####........",".......######.......",".......#....#.......",".......######.......","......########......","......#......#......","......########......",".....##########.....",".....#...##...#.....","....############....","####################"]},{"id":"s20-whale","group":"s20","num":3,"title":"鯨魚","rows":["......#.#...........",".......#............","......###...........",".....#.#.#..........","....................","....##########......","..##############....",".#################..",".###.##############.","####################","#################..#","#..............##..#","##..............#.##",".##.............####","..###..........#####","....####....########","......#######...####","...............#####","................###.","...................."]},{"id":"s20-castle","group":"s20","num":4,"title":"城堡","rows":["#.#.#..........#.#.#","#####..........#####",".###....#.#.#...###.",".###....#####...###.",".#.#....#...#...#.#.",".###.#.##.#.##.#.##.",".###############.##.",".###.#########...##.",".##############..##.",".###..###.####.#.##.",".###..###.####.#.##.",".################.#.",".###.####..#####.##.",".###.###....####.##.",".###.##......###.##.",".###.##......###.##.",".###.##......###.##.",".##################.","####################","####################"]},{"id":"s20-cactus","group":"s20","num":5,"title":"仙人掌","rows":[".........##.........","........####........","........####........","..##....####........",".####...####....##..",".####...####...####.",".####...####...####.",".####...####...####.",".##########....####.","..#########....####.","........###########.","........##########..","........####........","........####........","........####........","....############....","....#..........#....",".....#.#.#.#.#.#....",".....#..........#...","......##########...."]},{"id":"s20-owl","group":"s20","num":6,"title":"貓頭鷹","rows":["...##..........##...","...###........###...","...##############...","..######....######..",".###....####....###.",".##..##..##..##..##.",".##.####.##.####.##.",".##..##..##..##..##.",".###....####....###.","..#######..#######..","..########.#######..","..###.########.###..",".###..#.#.#.#...###.",".###...#.#.#.#..###.",".####..#.#.#.#.####.","..####........####..","...##############...",".....#.#....#.#.....","####################","...................."]},{"id":"s25-balloon","group":"s25","num":1,"title":"熱氣球","rows":[".........#######.........",".......###########.......","......#############......",".....##.##########.#.....","....###.##########.##....","...####.##########.###...","...####.##########.###...","...####.##########.###...","...####.##########.###...","...####.##########.###...","...####.##########.###...","...####.##########.###...","...####.##########.###...","....###.##########.##....",".....##.##########.#.....","......#############......",".......###########.......","........#########........",".........#######.........","..........#....#.........","..........#....#.........",".........########........",".........########........",".........#......#........",".........########........"]},{"id":"s25-rabbit","group":"s25","num":2,"title":"兔子","rows":[".........................","......###.......###......",".....#####.....#####.....",".....##.##.....##.##.....",".....##.##.....##.##.....",".....##.##.....##.##.....",".....##.##.....##.##.....",".....##.###...###.##.....","......#############......",".....###############.....","....#################....","....####.#######.####....","...#####.#######.#####...","...###################...","...#########.#########...","...########...########...","....######.###.######....",".....###############.....","....#################....","...###################...","..########.###.########..","..#######..###..#######..","..######...###...######..","..##.###..#####..###.##..","...####################.."]},{"id":"s30-house","group":"s30","num":1,"title":"有煙囪的家","rows":["..............................","..............................",".......................####...","......................######..","......................######..","......###...##........######..","......###..####........####...","......###.######..............","......############............","......#############...........","......##############..........","....#######.....######........","...########.....#######...###.","..######################..###.","...#####################.#####","...#####################.#####","...##..##..#####..##..##.#####","...##..##..#####..##..##.#####","...##..##..#####..##..##.#####","...##..##..#####..##..##.#####","...#####################..###.","...########.....########..###.","...########.....########...##.","...########...#.########...##.","...########.....########...##.","...########.....########...##.","...########.....########...##.","##############################","#.#...#...#...#...#...#...#..#","##############################"]},{"id":"s30-sunflower","group":"s30","num":2,"title":"向日葵","rows":["..............##..............","...........#.####.#...........",".........############.........",".........############.........",".......################.......",".......#####......#####.......","......#####.###.##.#####......",".......###.########.###.......","......####.##.###.#.####......",".....#####.########.#####.....",".....#####..###.###.#####.....","......####.########.####......",".......###.##.###.#.###.......","......#####.######.#####......",".......#####......#####.......",".......################.......",".........############.........",".........############.........","...........#.####.#....#......","..............##.....####.....",".....##.......##...#####......",".....####.....##.######.......","......#####...##.####.........",".......######.##..##..........","........###...##..............","..............##..............","..............##..............","..............##..............","..............##..............","..............##.............."]},{"id":"cat-tl","group":"cat","title":"貓咪・左上","quad":[0,0],"rows":["..............................","..............................","..............................","........#.....................","........##....................","........####..................","........#####.................","........#######...............","........########..............","........#########.............",".......#####.######...........",".......#####..######..........",".......#####....######...#####",".......#####.....#############",".......#####......############",".......#####.....#############",".......####....###########.##.",".......####...############.##.",".......####..#############.##.",".......####.##############.##.",".......###################.##.",".......###################.##.","......####################.##.","......########################","......########################","......########################","......########################","......##########.....#########","......#########.......########","......########.........#######"]},{"id":"cat-tr","group":"cat","title":"貓咪・右上","quad":[0,1],"rows":["..............................","..............................","..............................",".....................#........","....................##........","..................####........",".................#####........","...............#######........","..............########........",".............#########........","...........######.#####.......","..........######..#####.......","#####...######....#####.......","#############.....#####.......","############......#####.......","#############.....#####.......","##.############....####.......","##.#############...####.......","##.##############..####.......","##.###############.####.......","##.####################.......","##.####################.......","##.#####################......","########################......","########################......","########################......","########################......","#########.....##########......","########.......#########......","#######.........########......"]},{"id":"cat-bl","group":"cat","title":"貓咪・左下","quad":[1,0],"rows":[".....########.....#.....######",".....########....###....######",".....#######....#####....#####",".....#######....#####....#####",".....#######....#####....#####",".....#######....#####....#####",".....#######....#####....#####",".....########....###....######",".....########.....#.....######","......########.........#######","......#########.......########","......##########.....#####....",".......####################...",".......####################...","..............##############..","........######......########..",".........####################.","..........###################.","...........###......#########.","..............###############.",".............##############..#","..............###########..###","...............#########.#####",".................#############","...................###########",".....................#########",".........................#####","..............................","..............................",".............................."]},{"id":"cat-br","group":"cat","title":"貓咪・右下","quad":[1,1],"rows":["######.....#.....########.....","######....###....########.....","#####....#####....#######.....","#####....#####....#######.....","#####....#####....#######.....","#####....#####....#######.....","#####....#####....#######.....","######....###....########.....","######.....#.....########.....","#######.........########......","########.......#########......","....#####.....##########......","...####################.......","..#####################.......","..#############......#........",".########......#######........","#####################.........","####################..........","#########......####...........","###############...............","..###############.............","##..############..............","####.##########...............","#############.................","###########...................","#########.....................","#####.........................","..............................","..............................",".............................."]}];
+const SMAX = 72;
+const FONT_NUM = '"IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace';
+
+// <logic>
+// 以下是不碰畫面的純邏輯，可以單獨拿去測試。
+// 格子狀態：0 = 空白，1 = 填色，2 = 打叉。
+
+// 從 start 開始、每次跨 step、共 count 格，算出連續填色的長度。全空回傳 [0]。
+function runsOfFilled(arr, start, step, count) {
+  const out = [];
+  let n = 0;
+  for (let k = 0; k < count; k++) {
+    if (arr[start + k * step] === 1) n++;
+    else if (n) { out.push(n); n = 0; }
+  }
+  if (n) out.push(n);
+  return out.length ? out : [0];
+}
+
+function sameArr(a, b) {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
+
+// def.rows：字串陣列，'#' 為黑格、'.' 為白格。
+function parseLevel(def) {
+  const R = def.rows.length, C = def.rows[0].length;
+  const sol = new Uint8Array(R * C);
+  for (let r = 0; r < R; r++)
+    for (let c = 0; c < C; c++) sol[r * C + c] = def.rows[r][c] === '#' ? 1 : 0;
+  const rowClues = [], colClues = [];
+  for (let r = 0; r < R; r++) rowClues.push(runsOfFilled(sol, r * C, 1, C));
+  for (let c = 0; c < C; c++) colClues.push(runsOfFilled(sol, c, C, R));
+  let total = 0;
+  for (let i = 0; i < sol.length; i++) total += sol[i];
+  return { id: def.id, group: def.group, title: def.title, num: def.num || 0, quad: def.quad || null, R, C, sol, rowClues, colClues, total };
+}
+
+// 每一列、每一欄目前的填色是否與提示完全相符；全部相符就是完成。
+function lineStatus(state, lv) {
+  const rowDone = new Array(lv.R), colDone = new Array(lv.C);
+  let all = true;
+  for (let r = 0; r < lv.R; r++) {
+    rowDone[r] = sameArr(runsOfFilled(state, r * lv.C, 1, lv.C), lv.rowClues[r]);
+    if (!rowDone[r]) all = false;
+  }
+  for (let c = 0; c < lv.C; c++) {
+    colDone[c] = sameArr(runsOfFilled(state, c, lv.C, lv.R), lv.colClues[c]);
+    if (!colDone[c]) all = false;
+  }
+  return { rowDone, colDone, all };
+}
+
+// 填錯的格子：填色但答案是空白。打叉與筆記是玩家自己的標記，不列入檢查。
+function findWrong(state, sol) {
+  const bad = [];
+  for (let i = 0; i < sol.length; i++)
+    if (state[i] === 1 && sol[i] === 0) bad.push(i);
+  return bad;
+}
+
+function countFilled(state) {
+  let n = 0;
+  for (let i = 0; i < state.length; i++) if (state[i] === 1) n++;
+  return n;
+}
+
+function fmtTime(sec) {
+  sec = Math.max(0, Math.floor(sec || 0));
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+  const p = (v) => String(v).padStart(2, '0');
+  return h ? h + ':' + p(m) + ':' + p(s) : p(m) + ':' + p(s);
+}
+
+function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
+
+// 行列提示區的尺寸，會跟著格子大小 s 一起縮放。
+function clueMetrics(lv, s) {
+  const f = Math.max(9, Math.min(s * 0.58, 28));
+  const charW = f * 0.6, gap = f * 0.5, slotH = f * 1.18, pad = f * 0.55;
+  let maxRowW = 0;
+  for (const cl of lv.rowClues) {
+    let w = 0;
+    for (const n of cl) w += String(n).length * charW + gap;
+    w -= gap;
+    if (w > maxRowW) maxRowW = w;
+  }
+  let maxCnt = 0;
+  for (const cl of lv.colClues) if (cl.length > maxCnt) maxCnt = cl.length;
+  return { f, charW, gap, slotH, pad, clueW: Math.ceil(maxRowW + pad * 2), clueH: Math.ceil(maxCnt * slotH + pad * 1.2) };
+}
+
+// 找出「整個格盤（含提示）剛好放得進視窗」的最大格子尺寸。
+function fitCell(lv, W, H, margin) {
+  let lo = 4, hi = SMAX;
+  for (let i = 0; i < 24; i++) {
+    const mid = (lo + hi) / 2;
+    const m = clueMetrics(lv, mid);
+    if (m.clueW + lv.C * mid <= W - margin * 2 && m.clueH + lv.R * mid <= H - margin * 2) lo = mid;
+    else hi = mid;
+  }
+  return lo;
+}
+// </logic>
+
+// ---------------------------------------------------------------- 儲存
+const KEY = 'nonogram:v1:';
+const memStore = {};
+function lsGet(k) {
+  try { const v = localStorage.getItem(k); if (v !== null) return v; } catch (e) {}
+  return memStore[k] === undefined ? null : memStore[k];
+}
+function lsSet(k, v) {
+  memStore[k] = v;
+  try { localStorage.setItem(k, v); } catch (e) {}
+}
+function getRec(id) {
+  try { const t = lsGet(KEY + id); return t ? JSON.parse(t) : null; } catch (e) { return null; }
+}
+function setRec(id, rec) { lsSet(KEY + id, JSON.stringify(rec)); }
+
+const settings = { guide: true, strike: true };
+try {
+  const t = lsGet(KEY + 'settings');
+  if (t) Object.assign(settings, JSON.parse(t));
+} catch (e) {}
+function saveSettings() { lsSet(KEY + 'settings', JSON.stringify(settings)); }
+
+// ---------------------------------------------------------------- 狀態
+const $ = (id) => document.getElementById(id);
+const canvas = $('board'), ctx = canvas.getContext('2d');
+const levels = [], byId = {};
+for (const def of LEVELS) { const L = parseLevel(def); levels.push(L); byId[L.id] = L; }
+
+let dpr = 1, W = 0, H = 0;
+let lv = null, state = null, history = [], redoStack = [];
+let completed = false, reveal = 0, elapsed = 0, lines = { rowDone: [], colDone: [], all: false };
+let s = 20, ox = 0, oy = 0, sMin = 8, userZoomed = false, lay = null;
+let mode = 'fill', hover = -1, noteColor = 1, notes = null;
+let wrong = null, wrongUntil = 0, focusIdx = -1, focusTimer = 0;
+let C = {};
+
+function readColors() {
+  const cs = getComputedStyle(document.documentElement);
+  const g = (n) => cs.getPropertyValue(n).trim();
+  C = {
+    bg: g('--bg'), cell: g('--cell'), cellAlt: g('--cell-alt'), clueBg: g('--clue-bg'), clueAlt: g('--clue-alt'),
+    grid: g('--grid'), gridStrong: g('--grid-strong'), ink: g('--ink'), mark: g('--mark'), clue: g('--clue'),
+    clueDone: g('--clue-done'), hl: g('--hl'), bad: g('--bad'), accent: g('--accent'),
+    note1: g('--note1'), note2: g('--note2'), note3: g('--note3')
+  };
+}
+
+// ---------------------------------------------------------------- 版面與繪製
+let rafId = 0;
+function req() { if (!rafId) rafId = requestAnimationFrame(draw); }
+
+function layoutNow() {
+  lay = clueMetrics(lv, s);
+  const bw = lv.C * s, bh = lv.R * s;
+  const fitX = lay.clueW + bw <= W, fitY = lay.clueH + bh <= H;
+  lay.cx0 = fitX ? (W - lay.clueW - bw) / 2 : 0;
+  lay.cy0 = fitY ? (H - lay.clueH - bh) / 2 : 0;
+  lay.bl = lay.cx0 + lay.clueW;
+  lay.bt = lay.cy0 + lay.clueH;
+  ox = fitX ? lay.bl : clamp(ox, W - bw - 16, lay.bl + 16);
+  oy = fitY ? lay.bt : clamp(oy, H - bh - 16, lay.bt + 16);
+}
+
+// 筆記標記：1 方塊、2 圓點、3 菱形（顏色之外再用形狀區分）
+function drawNote(g, x, y, k) {
+  const cx = x + s / 2, cy = y + s / 2, h = s * 0.2;
+  g.fillStyle = C['note' + k];
+  g.beginPath();
+  if (k === 1) g.rect(cx - h, cy - h, h * 2, h * 2);
+  else if (k === 2) g.arc(cx, cy, h * 1.1, 0, Math.PI * 2);
+  else { g.moveTo(cx, cy - h * 1.35); g.lineTo(cx + h * 1.35, cy); g.lineTo(cx, cy + h * 1.35); g.lineTo(cx - h * 1.35, cy); g.closePath(); }
+  g.fill();
+}
+
+function draw() {
+  rafId = 0;
+  if (!lv || !W || !H) return;
+  layoutNow();
+  const g = ctx;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const { f, charW, gap, slotH, pad, clueW, clueH, cx0, cy0, bl, bt } = lay;
+  const R = lv.R, Cn = lv.C;
+  g.fillStyle = C.bg;
+  g.fillRect(0, 0, W, H);
+
+  const r0 = Math.max(0, Math.floor((bt - oy) / s)), r1 = Math.min(R - 1, Math.floor((H - oy) / s));
+  const c0 = Math.max(0, Math.floor((bl - ox) / s)), c1 = Math.min(Cn - 1, Math.floor((W - ox) / s));
+  const gridA = 1 - reveal, stripA = 1 - 0.7 * reveal;
+  const hr = (settings.guide && hover >= 0 && !completed) ? Math.floor(hover / Cn) : -1;
+  const hc = hr >= 0 ? hover % Cn : -1;
+
+  // ---- 格盤
+  g.save();
+  g.beginPath(); g.rect(bl, bt, W - bl, H - bt); g.clip();
+  g.fillStyle = C.cell;
+  g.fillRect(ox, oy, Cn * s, R * s);
+  if (gridA > 0) {
+    g.globalAlpha = gridA; g.fillStyle = C.cellAlt;
+    for (let r = r0; r <= r1; r++)
+      for (let c = c0; c <= c1; c++)
+        if (((r / 5 | 0) + (c / 5 | 0)) & 1) g.fillRect(ox + c * s, oy + r * s, s + 0.5, s + 0.5);
+    g.globalAlpha = 1;
+  }
+  g.fillStyle = C.ink;
+  for (let r = r0; r <= r1; r++)
+    for (let c = c0; c <= c1; c++)
+      if (state[r * Cn + c] === 1) g.fillRect(ox + c * s, oy + r * s, s + 0.5, s + 0.5);
+  if (gridA > 0) {
+    g.globalAlpha = gridA;
+    for (let r = r0; r <= r1; r++)
+      for (let c = c0; c <= c1; c++) {
+        const i = r * Cn + c;
+        if (notes[i] && state[i] === 0) drawNote(g, ox + c * s, oy + r * s, notes[i]);
+      }
+    g.globalAlpha = 1;
+  }
+  if (gridA > 0) {
+    g.globalAlpha = gridA; g.strokeStyle = C.mark; g.lineWidth = Math.max(1.5, s * 0.08); g.lineCap = 'round';
+    g.beginPath();
+    const m = s * 0.28;
+    for (let r = r0; r <= r1; r++)
+      for (let c = c0; c <= c1; c++)
+        if (state[r * Cn + c] === 2) {
+          const x = ox + c * s, y = oy + r * s;
+          g.moveTo(x + m, y + m); g.lineTo(x + s - m, y + s - m);
+          g.moveTo(x + s - m, y + m); g.lineTo(x + m, y + s - m);
+        }
+    g.stroke(); g.globalAlpha = 1;
+  }
+  if (hr >= 0) {
+    g.fillStyle = C.hl;
+    g.fillRect(bl, oy + hr * s, Math.min(W, ox + Cn * s) - bl, s);
+    g.fillRect(ox + hc * s, bt, s, Math.min(H, oy + R * s) - bt);
+  }
+  if (gridA > 0) {
+    g.globalAlpha = gridA;
+    const yTop = Math.max(bt, oy + r0 * s), yBot = Math.min(H, oy + (r1 + 1) * s);
+    const xLeft = Math.max(bl, ox + c0 * s), xRight = Math.min(W, ox + (c1 + 1) * s);
+    g.lineWidth = 1; g.strokeStyle = C.grid; g.beginPath();
+    for (let c = c0; c <= c1 + 1; c++) {
+      if (c % 5 === 0 || c === Cn) continue;
+      const x = Math.round(ox + c * s) + 0.5; g.moveTo(x, yTop); g.lineTo(x, yBot);
+    }
+    for (let r = r0; r <= r1 + 1; r++) {
+      if (r % 5 === 0 || r === R) continue;
+      const y = Math.round(oy + r * s) + 0.5; g.moveTo(xLeft, y); g.lineTo(xRight, y);
+    }
+    g.stroke();
+    g.lineWidth = 2; g.strokeStyle = C.gridStrong; g.beginPath();
+    for (let c = c0; c <= c1 + 1; c++) {
+      if (!(c % 5 === 0 || c === Cn)) continue;
+      const x = Math.round(ox + c * s); g.moveTo(x, yTop); g.lineTo(x, yBot);
+    }
+    for (let r = r0; r <= r1 + 1; r++) {
+      if (!(r % 5 === 0 || r === R)) continue;
+      const y = Math.round(oy + r * s); g.moveTo(xLeft, y); g.lineTo(xRight, y);
+    }
+    g.stroke(); g.globalAlpha = 1;
+  }
+  if (wrong) {
+    if (performance.now() >= wrongUntil) wrong = null;
+    else {
+      g.fillStyle = C.bad; g.strokeStyle = C.bad; g.lineWidth = 2;
+      for (const i of wrong) {
+        const r = (i / Cn) | 0, c = i % Cn;
+        if (r < r0 || r > r1 || c < c0 || c > c1) continue;
+        g.globalAlpha = 0.45; g.fillRect(ox + c * s, oy + r * s, s, s);
+        g.globalAlpha = 1; g.strokeRect(ox + c * s + 1, oy + r * s + 1, s - 2, s - 2);
+      }
+      g.globalAlpha = 1;
+    }
+  }
+  if (focusIdx >= 0) {
+    const r = (focusIdx / Cn) | 0, c = focusIdx % Cn;
+    g.strokeStyle = C.accent; g.lineWidth = 3;
+    g.strokeRect(ox + c * s - 2, oy + r * s - 2, s + 4, s + 4);
+  }
+  g.restore();
+
+  // ---- 列提示（左側，水平位置固定、垂直方向跟著格盤）
+  g.save();
+  g.globalAlpha = stripA;
+  const bEnd = Math.min(H, oy + R * s), rEnd = Math.min(W, ox + Cn * s);
+  g.beginPath(); g.rect(cx0, bt, clueW, bEnd - bt); g.clip();
+  g.fillStyle = C.clueBg; g.fillRect(cx0, bt, clueW, bEnd - bt);
+  g.fillStyle = C.clueAlt;
+  for (let r = r0; r <= r1; r++) if ((r / 5 | 0) & 1) g.fillRect(cx0, oy + r * s, clueW, s);
+  if (hr >= 0) { g.fillStyle = C.hl; g.fillRect(cx0, oy + hr * s, clueW, s); }
+  g.font = '600 ' + f + 'px ' + FONT_NUM; g.textAlign = 'right'; g.textBaseline = 'middle';
+  g.lineWidth = 1.5;
+  for (let r = r0; r <= r1; r++) {
+    const cl = lv.rowClues[r], done = settings.strike && lines.rowDone[r];
+    const y = oy + (r + 0.5) * s;
+    let x = cx0 + clueW - pad;
+    g.fillStyle = done ? C.clueDone : C.clue; g.strokeStyle = C.clueDone;
+    for (let i = cl.length - 1; i >= 0; i--) {
+      const t = String(cl[i]), w = t.length * charW;
+      g.fillText(t, x, y + f * 0.04);
+      if (done) { g.beginPath(); g.moveTo(x - w, y); g.lineTo(x, y); g.stroke(); }
+      x -= w + gap;
+    }
+  }
+  g.restore();
+
+  // ---- 欄提示（上方，垂直位置固定、水平方向跟著格盤）
+  g.save();
+  g.globalAlpha = stripA;
+  g.beginPath(); g.rect(bl, cy0, rEnd - bl, clueH); g.clip();
+  g.fillStyle = C.clueBg; g.fillRect(bl, cy0, rEnd - bl, clueH);
+  g.fillStyle = C.clueAlt;
+  for (let c = c0; c <= c1; c++) if ((c / 5 | 0) & 1) g.fillRect(ox + c * s, cy0, s, clueH);
+  if (hr >= 0) { g.fillStyle = C.hl; g.fillRect(ox + hc * s, cy0, s, clueH); }
+  g.font = '600 ' + f + 'px ' + FONT_NUM; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.lineWidth = 1.5;
+  for (let c = c0; c <= c1; c++) {
+    const cl = lv.colClues[c], done = settings.strike && lines.colDone[c];
+    const x = ox + (c + 0.5) * s;
+    g.fillStyle = done ? C.clueDone : C.clue; g.strokeStyle = C.clueDone;
+    for (let i = cl.length - 1; i >= 0; i--) {
+      const t = String(cl[i]);
+      const y = cy0 + clueH - pad * 0.6 - (cl.length - 1 - i + 0.5) * slotH;
+      g.fillText(t, x, y + f * 0.04);
+      if (done) { const w = t.length * charW / 2; g.beginPath(); g.moveTo(x - w, y); g.lineTo(x + w, y); g.stroke(); }
+    }
+  }
+  g.restore();
+
+  // ---- 提示區與格盤的分隔線、左上角尺寸標示
+  g.save();
+  g.globalAlpha = stripA; g.strokeStyle = C.gridStrong; g.lineWidth = 2;
+  g.beginPath();
+  g.moveTo(bl, bt); g.lineTo(rEnd, bt);
+  g.moveTo(bl, bt); g.lineTo(bl, bEnd);
+  g.stroke();
+  g.restore();
+  if (clueW >= 40 && clueH >= 24) {
+    g.save();
+    g.globalAlpha = stripA; g.fillStyle = C.clueBg; g.fillRect(cx0, cy0, clueW, clueH);
+    g.fillStyle = C.clueDone; g.font = '600 11px ' + FONT_NUM; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(Cn + '×' + R, cx0 + clueW / 2, cy0 + clueH / 2);
+    g.restore();
+  }
+}
+
+// ---------------------------------------------------------------- 視窗：縮放與平移
+function resizeCanvas() {
+  const r = canvas.getBoundingClientRect();
+  const w = Math.round(r.width), h = Math.round(r.height);
+  if (!w || !h) return;
+  W = w; H = h;
+  dpr = Math.min(window.devicePixelRatio || 1, 3);
+  canvas.width = Math.round(W * dpr);
+  canvas.height = Math.round(H * dpr);
+  if (lv) {
+    sMin = Math.min(fitCell(lv, W, H, 8), SMAX);
+    if (!userZoomed) s = sMin; else s = clamp(s, sMin, SMAX);
+    req();
+  }
+}
+function fitView() {
+  if (!lv || !W) return;
+  sMin = Math.min(fitCell(lv, W, H, 8), SMAX);
+  s = sMin; ox = 0; oy = 0; userZoomed = false;
+  req();
+}
+function zoomAt(px, py, k) {
+  const wx = (px - ox) / s, wy = (py - oy) / s;
+  s = clamp(s * k, sMin, SMAX);
+  ox = px - wx * s; oy = py - wy * s;
+  userZoomed = true; req();
+}
+function focusOn(i) {
+  focusIdx = i;
+  s = clamp(Math.max(s, 30), sMin, SMAX);
+  const m = clueMetrics(lv, s);
+  const r = (i / lv.C) | 0, c = i % lv.C;
+  ox = (m.clueW + W) / 2 - (c + 0.5) * s;
+  oy = (m.clueH + H) / 2 - (r + 0.5) * s;
+  userZoomed = true;
+  clearTimeout(focusTimer);
+  focusTimer = setTimeout(() => { focusIdx = -1; req(); }, 12000);
+  req();
+}
+
+// ---------------------------------------------------------------- 筆劃（塗格）
+let stroke = null;
+function cellCoord(x, y) { return { c: Math.floor((x - ox) / s), r: Math.floor((y - oy) / s) }; }
+// 復原紀錄用三個數字一組：位置、舊值、新值。位置 >= 格數 代表筆記圖層。
+function setCell(i, v) { stroke.ch.push(i, state[i], v); state[i] = v; }
+function setNote(i, v) { stroke.ch.push(i + state.length, notes[i], v); notes[i] = v; }
+function put(k, v) { if (k >= state.length) notes[k - state.length] = v; else state[k] = v; }
+function paintAt(r, c) {
+  const i = r * lv.C + c;
+  if (stroke.layer === 'n') { if (state[i] === 0 && notes[i] === stroke.from) setNote(i, stroke.to); }
+  else if (state[i] === stroke.from) setCell(i, stroke.to);
+}
+function startStroke(x, y, modeVal, layer) {
+  if (x < lay.bl || y < lay.bt) return false;
+  const { r, c } = cellCoord(x, y);
+  if (r < 0 || c < 0 || r >= lv.R || c >= lv.C) return false;
+  const i = r * lv.C + c;
+  if (layer === 'n') {
+    // 筆記只能標在空白格；從已填色或已打叉的格子開始拖曳時，起點不動，後面的空白格照常標記
+    const blocked = state[i] !== 0;
+    const from = blocked ? 0 : notes[i], to = blocked ? modeVal : (from === modeVal ? 0 : modeVal);
+    stroke = { layer: 'n', from, to, r0: r, c0: c, axis: null, lr: r, lc: c, ch: [] };
+    if (!blocked) setNote(i, to);
+  } else {
+    const from = state[i], to = from === modeVal ? 0 : modeVal;
+    stroke = { layer: 'c', from, to, r0: r, c0: c, axis: null, lr: r, lc: c, ch: [] };
+    setCell(i, to);
+  }
+  hover = i;
+  if (focusIdx >= 0) focusIdx = -1;
+  req();
+  return true;
+}
+function moveStroke(x, y) {
+  let { r, c } = cellCoord(x, y);
+  r = clamp(r, 0, lv.R - 1); c = clamp(c, 0, lv.C - 1);
+  if (!stroke.axis) {
+    if (r === stroke.r0 && c === stroke.c0) { hover = r * lv.C + c; req(); return; }
+    stroke.axis = Math.abs(r - stroke.r0) > Math.abs(c - stroke.c0) ? 'v' : 'h';
+  }
+  if (stroke.axis === 'h') {
+    r = stroke.r0;
+    const step = c >= stroke.lc ? 1 : -1;
+    for (let k = stroke.lc + step; k !== c + step; k += step) paintAt(r, k);
+  } else {
+    c = stroke.c0;
+    const step = r >= stroke.lr ? 1 : -1;
+    for (let k = stroke.lr + step; k !== r + step; k += step) paintAt(k, c);
+  }
+  stroke.lr = r; stroke.lc = c;
+  hover = r * lv.C + c;
+  req();
+}
+function endStroke() {
+  const st = stroke; stroke = null;
+  if (!st || !st.ch.length) return;
+  history.push(st.ch);
+  if (history.length > 400) history.shift();
+  redoStack = [];
+  afterChange();
+}
+function cancelStroke() {
+  if (!stroke) return;
+  const ch = stroke.ch;
+  for (let k = ch.length - 3; k >= 0; k -= 3) put(ch[k], ch[k + 1]);
+  stroke = null; hover = -1; req();
+}
+
+// ---------------------------------------------------------------- 指標事件（觸控、觸控筆、滑鼠）
+const ptrs = new Map();
+let gesture = null, pinch = null;
+function pos(e) { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+function two() { const a = [...ptrs.values()]; return [a[0], a[1]]; }
+
+function startPinch() {
+  const [a, b] = two();
+  const d = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+  const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+  pinch = { d0: d, s0: s, wx: (mx - ox) / s, wy: (my - oy) / s };
+  gesture = { type: 'pinch' };
+  hover = -1;
+}
+function updatePinch() {
+  if (ptrs.size < 2) return;
+  const [a, b] = two();
+  const d = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+  const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+  s = clamp(pinch.s0 * d / pinch.d0, sMin, SMAX);
+  ox = mx - pinch.wx * s; oy = my - pinch.wy * s;
+  userZoomed = true; req();
+}
+
+canvas.addEventListener('pointerdown', (e) => {
+  if (!lv) return;
+  layoutNow();
+  const p = pos(e);
+  try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+  ptrs.set(e.pointerId, { x: p.x, y: p.y, type: e.pointerType });
+  if (ptrs.size >= 2) { cancelStroke(); startPinch(); return; }
+  e.preventDefault();
+  let m = mode;
+  if (e.button === 2) m = 'x'; else if (e.button === 1) m = 'pan';
+  const inBoard = p.x >= lay.bl && p.y >= lay.bt;
+  if (!inBoard || m === 'pan' || completed) { gesture = { type: 'pan', lx: p.x, ly: p.y }; return; }
+  const modeVal = m === 'x' ? 2 : m === 'note' ? noteColor : 1;
+  if (startStroke(p.x, p.y, modeVal, m === 'note' ? 'n' : 'c')) gesture = { type: 'paint' };
+  else gesture = { type: 'pan', lx: p.x, ly: p.y };
+});
+canvas.addEventListener('pointermove', (e) => {
+  const p = pos(e);
+  const rec = ptrs.get(e.pointerId);
+  if (!rec) {
+    if (e.pointerType === 'mouse' && lv && !completed) {
+      const { r, c } = cellCoord(p.x, p.y);
+      const inside = p.x >= lay.bl && p.y >= lay.bt && r >= 0 && c >= 0 && r < lv.R && c < lv.C;
+      const h = inside ? r * lv.C + c : -1;
+      if (h !== hover) { hover = h; req(); }
+    }
+    return;
+  }
+  rec.x = p.x; rec.y = p.y;
+  if (!gesture) return;
+  if (gesture.type === 'pinch') updatePinch();
+  else if (gesture.type === 'pan') {
+    ox += p.x - gesture.lx; oy += p.y - gesture.ly;
+    gesture.lx = p.x; gesture.ly = p.y; req();
+  } else if (gesture.type === 'paint') moveStroke(p.x, p.y);
+});
+function releasePtr(e, cancelled) {
+  if (!ptrs.has(e.pointerId)) return;
+  ptrs.delete(e.pointerId);
+  if (gesture) {
+    if (gesture.type === 'paint') {
+      if (cancelled) cancelStroke(); else endStroke();
+      gesture = null;
+    } else if (gesture.type === 'pinch') {
+      if (ptrs.size === 1) gesture = { type: 'ignore' };
+      else if (ptrs.size === 0) gesture = null;
+    } else if (ptrs.size === 0) gesture = null;
+  }
+  if (ptrs.size === 0) {
+    gesture = null;
+    if (e.pointerType !== 'mouse') hover = -1;
+    req();
+  }
+}
+canvas.addEventListener('pointerup', (e) => releasePtr(e, false));
+canvas.addEventListener('pointercancel', (e) => releasePtr(e, true));
+canvas.addEventListener('pointerleave', (e) => {
+  if (e.pointerType === 'mouse' && !ptrs.size && hover >= 0) { hover = -1; req(); }
+});
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+canvas.addEventListener('wheel', (e) => {
+  if (!lv) return;
+  e.preventDefault();
+  const p = pos(e);
+  zoomAt(p.x, p.y, Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0016)));
+}, { passive: false });
+
+// ---------------------------------------------------------------- 遊戲流程
+function stateString() { let t = ''; for (let i = 0; i < state.length; i++) t += state[i]; return t; }
+function notesString() {
+  let t = '', any = false;
+  for (let i = 0; i < notes.length; i++) { t += notes[i]; if (notes[i]) any = true; }
+  return any ? t : '';
+}
+function noteCount(k) {
+  let n = 0;
+  for (let i = 0; i < notes.length; i++) if (notes[i] === k && state[i] === 0) n++;
+  return n;
+}
+function saveProgress() {
+  if (!lv) return;
+  const old = getRec(lv.id) || {};
+  setRec(lv.id, { s: stateString(), n: notesString(), t: Math.round(elapsed * 10) / 10, d: completed ? 1 : 0, b: old.b || 0 });
+}
+function updateReadout() {
+  $('timeText').textContent = fmtTime(elapsed);
+  $('countText').textContent = '已填 ' + countFilled(state) + ' / ' + lv.total;
+}
+function updateButtons() {
+  $('btnUndo').disabled = completed || !history.length;
+  $('btnRedo').disabled = completed || !redoStack.length;
+  $('btnCheck').disabled = completed;
+  document.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
+  $('noteBar').hidden = mode !== 'note' || completed;
+  document.querySelectorAll('[data-note]').forEach((b) => {
+    const k = +b.dataset.note;
+    b.setAttribute('aria-pressed', String(k === noteColor));
+    if (notes) b.querySelector('.n').textContent = noteCount(k);
+  });
+}
+function setMode(m) { mode = m; updateButtons(); }
+function afterChange() {
+  lines = lineStatus(state, lv);
+  focusIdx = -1;
+  updateReadout(); updateButtons(); saveProgress();
+  if (lines.all && !completed) onComplete();
+  req();
+}
+
+function openLevel(id) {
+  lv = byId[id];
+  const rec = getRec(id);
+  state = new Uint8Array(lv.R * lv.C);
+  notes = new Uint8Array(lv.R * lv.C);
+  history = []; redoStack = []; completed = false; reveal = 0; elapsed = 0;
+  stroke = null; hover = -1; wrong = null; focusIdx = -1; gesture = null; ptrs.clear();
+  if (rec && rec.d) {
+    completed = true; reveal = 1; elapsed = rec.t || 0;
+    state.set(lv.sol);
+  } else if (rec && rec.s && rec.s.length === state.length) {
+    for (let i = 0; i < state.length; i++) state[i] = rec.s.charCodeAt(i) - 48;
+    if (rec.n && rec.n.length === notes.length) for (let i = 0; i < notes.length; i++) notes[i] = rec.n.charCodeAt(i) - 48;
+    elapsed = rec.t || 0;
+  }
+  lines = lineStatus(state, lv);
+  $('lvName').textContent = nameOf(lv);
+  $('lvSize').textContent = lv.C + '×' + lv.R;
+  $('home').hidden = true; $('play').hidden = false;
+  closeDone(); closeSheet();
+  updateReadout(); updateButtons();
+  userZoomed = false;
+  resizeCanvas(); fitView();
+  if (completed) toast('這題已完成。要重玩，請到設定按「清除這題重來」');
+}
+function leaveLevel() {
+  if (stroke) endStroke();
+  saveProgress();
+  closeDone(); closeSheet();
+  $('play').hidden = true; $('home').hidden = false;
+  lv = null;
+  refreshHome();
+}
+
+function onComplete() {
+  completed = true; stroke = null; hover = -1;
+  notes.fill(0);
+  const t = Math.round(elapsed);
+  const old = getRec(lv.id) || {};
+  const prevBest = old.b || 0;
+  const newBest = !prevBest || t < prevBest;
+  const best = newBest ? t : prevBest;
+  setRec(lv.id, { s: stateString(), t: elapsed, d: 1, b: best });
+  updateButtons();
+  const t0 = performance.now(), dur = 900;
+  (function step(now) {
+    const k = Math.min(1, (now - t0) / dur);
+    reveal = 1 - Math.pow(1 - k, 3);
+    draw();
+    if (k < 1) requestAnimationFrame(step);
+    else setTimeout(() => { if (lv && completed) showDone(t, best, newBest); }, 350);
+  })(t0);
+}
+
+function drawPixels(cv, rowsN, colsN, cells, k, withGrid) {
+  cv.width = colsN * k; cv.height = rowsN * k;
+  const g = cv.getContext('2d');
+  g.fillStyle = C.cell; g.fillRect(0, 0, cv.width, cv.height);
+  if (withGrid) {
+    g.fillStyle = C.grid; g.globalAlpha = 0.8;
+    for (let c = 1; c < colsN; c++) g.fillRect(c * k, 0, 1, cv.height);
+    for (let r = 1; r < rowsN; r++) g.fillRect(0, r * k, cv.width, 1);
+    g.globalAlpha = 1;
+  }
+  g.fillStyle = C.ink;
+  for (let r = 0; r < rowsN; r++)
+    for (let c = 0; c < colsN; c++)
+      if (cells[r * colsN + c] === 1) g.fillRect(c * k, r * k, k, k);
+}
+function nameOf(l) { return l.num && !isDone(l) ? '第 ' + l.num + ' 題' : l.title; }
+function catLevels() { return levels.filter((l) => l.group === 'cat'); }
+function isDone(l) { const r = getRec(l.id); return !!(r && r.d); }
+function drawMosaic(cv) {
+  const k = 4, cells = new Uint8Array(60 * 60);
+  for (const l of catLevels()) {
+    const r0 = l.quad[0] * 30, c0 = l.quad[1] * 30;
+    for (let r = 0; r < 30; r++) for (let c = 0; c < 30; c++) cells[(r0 + r) * 60 + c0 + c] = l.sol[r * 30 + c];
+  }
+  drawPixels(cv, 60, 60, cells, k, false);
+}
+
+function showDone(t, best, newBest) {
+  $('doneName').textContent = lv.title + '・' + lv.C + '×' + lv.R;
+  $('doneTime').textContent = fmtTime(t);
+  $('doneBest').textContent = fmtTime(best);
+  const note = $('doneNote');
+  const cats = catLevels();
+  const groupDone = lv.group === 'cat' && cats.every(isDone);
+  if (groupDone) {
+    drawMosaic($('donePic'));
+    note.textContent = '貓咪拼圖集滿了，四塊拼回完整的 60×60。';
+    note.hidden = false;
+  } else {
+    drawPixels($('donePic'), lv.R, lv.C, lv.sol, Math.max(2, Math.ceil(220 / Math.max(lv.R, lv.C))), false);
+    note.textContent = newBest && best === t ? '新的最佳時間。' : '';
+    note.hidden = !note.textContent;
+  }
+  const idx = levels.indexOf(lv);
+  $('doneNext').hidden = idx < 0 || idx >= levels.length - 1;
+  $('doneOv').hidden = false;
+  (($('doneNext').hidden ? $('doneHome') : $('doneNext'))).focus();
+}
+function closeDone() { $('doneOv').hidden = true; }
+function closeSheet() { $('sheetOv').hidden = true; armReset(false); }
+
+let toastT = 0;
+function toast(msg) {
+  const t = $('toast');
+  t.textContent = msg; t.hidden = false;
+  clearTimeout(toastT);
+  toastT = setTimeout(() => { t.hidden = true; }, 2800);
+}
+
+function undo() {
+  if (completed || !history.length) return;
+  const ch = history.pop();
+  for (let k = ch.length - 3; k >= 0; k -= 3) put(ch[k], ch[k + 1]);
+  redoStack.push(ch); afterChange();
+}
+function redo() {
+  if (completed || !redoStack.length) return;
+  const ch = redoStack.pop();
+  for (let k = 0; k < ch.length; k += 3) put(ch[k], ch[k + 2]);
+  history.push(ch); afterChange();
+}
+function doCheck() {
+  if (completed) return;
+  const bad = findWrong(state, lv.sol);
+  if (!bad.length) { toast('目前沒有填錯的格子（打叉和筆記不列入檢查）'); return; }
+  wrong = new Set(bad); wrongUntil = performance.now() + 3500;
+  req(); setTimeout(req, 3600);
+  toast('有 ' + bad.length + ' 格填錯，已用紅色標出');
+}
+function bulkSet(next) {
+  const ch = [];
+  for (let i = 0; i < state.length; i++) if (state[i] !== next[i]) { ch.push(i, state[i], next[i]); state[i] = next[i]; }
+  if (ch.length) { history.push(ch); redoStack = []; afterChange(); }
+}
+
+// ---------------------------------------------------------------- 筆記工具列
+// changes：[[位置, 新值], ...]，位置 >= 格數 代表筆記圖層。整批算一個復原步驟。
+function applyBulk(changes) {
+  const ch = [];
+  for (const [k, v] of changes) {
+    const old = k >= state.length ? notes[k - state.length] : state[k];
+    if (old !== v) { ch.push(k, old, v); put(k, v); }
+  }
+  if (!ch.length) return;
+  history.push(ch); redoStack = [];
+  afterChange();
+}
+document.querySelectorAll('[data-note]').forEach((b) => b.addEventListener('click', () => { noteColor = +b.dataset.note; updateButtons(); }));
+$('noteApply').addEventListener('click', () => {
+  if (completed) return;
+  const N = state.length, changes = [];
+  for (let i = 0; i < N; i++) if (notes[i] === noteColor) { changes.push([i + N, 0]); if (state[i] === 0) changes.push([i, 1]); }
+  if (!changes.length) { toast('這一組還沒有筆記'); return; }
+  applyBulk(changes);
+});
+$('noteClear').addEventListener('click', () => {
+  if (completed) return;
+  const N = state.length, changes = [];
+  for (let i = 0; i < N; i++) if (notes[i] === noteColor) changes.push([i + N, 0]);
+  if (!changes.length) { toast('這一組還沒有筆記'); return; }
+  applyBulk(changes);
+});
+
+// ---------------------------------------------------------------- 設定與測試工具
+let resetArmed = false, resetT = 0;
+function armReset(on) {
+  resetArmed = on; clearTimeout(resetT);
+  $('btnReset').textContent = on ? '再按一次，確定清除' : '清除這題重來';
+  if (on) resetT = setTimeout(() => armReset(false), 3500);
+}
+$('btnReset').addEventListener('click', () => {
+  if (!resetArmed) { armReset(true); return; }
+  const old = getRec(lv.id) || {};
+  state.fill(0); notes.fill(0); history = []; redoStack = []; completed = false; reveal = 0; elapsed = 0; wrong = null; focusIdx = -1;
+  lines = lineStatus(state, lv);
+  setRec(lv.id, { s: stateString(), t: 0, d: 0, b: old.b || 0 });
+  closeSheet(); updateReadout(); updateButtons(); fitView();
+});
+$('btnFillAll').addEventListener('click', () => {
+  if (completed) { closeSheet(); return; }
+  closeSheet(); bulkSet(lv.sol);
+});
+$('btnLeaveOne').addEventListener('click', () => {
+  if (completed) { closeSheet(); return; }
+  closeSheet();
+  const next = Uint8Array.from(lv.sol);
+  let last = -1;
+  for (let i = 0; i < next.length; i++) if (next[i] === 1) last = i;
+  next[last] = 0;
+  setMode('fill');
+  bulkSet(next);
+  focusOn(last);
+  toast('只剩藍框那一格，點一下就會完成');
+});
+$('optGuide').checked = settings.guide;
+$('optStrike').checked = settings.strike;
+$('optGuide').addEventListener('change', (e) => { settings.guide = e.target.checked; saveSettings(); req(); });
+$('optStrike').addEventListener('change', (e) => { settings.strike = e.target.checked; saveSettings(); req(); });
+$('sheetClose').addEventListener('click', closeSheet);
+$('sheetOv').addEventListener('click', (e) => { if (e.target === $('sheetOv')) closeSheet(); });
+
+$('btnBack').addEventListener('click', leaveLevel);
+$('btnUndo').addEventListener('click', undo);
+$('btnRedo').addEventListener('click', redo);
+$('btnCheck').addEventListener('click', doCheck);
+$('btnFit').addEventListener('click', fitView);
+$('btnSettings').addEventListener('click', () => { $('sheetOv').hidden = false; });
+document.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
+$('doneHome').addEventListener('click', leaveLevel);
+$('doneNext').addEventListener('click', () => {
+  const idx = levels.indexOf(lv);
+  const next = levels[idx + 1];
+  closeDone();
+  if (next) { saveProgress(); openLevel(next.id); } else leaveLevel();
+});
+window.addEventListener('keydown', (e) => {
+  if (!lv || $('play').hidden || !$('sheetOv').hidden || !$('doneOv').hidden) return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
+  else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); }
+  else if (e.key === '1') setMode('fill');
+  else if (e.key === '2') setMode('x');
+  else if (e.key === '3') setMode('note');
+  else if (e.key === '4') setMode('pan');
+});
+
+// ---------------------------------------------------------------- 計時
+let lastTick = performance.now();
+setInterval(() => {
+  const now = performance.now();
+  if (lv && !$('play').hidden && !document.hidden && !completed) {
+    elapsed += Math.min(2, (now - lastTick) / 1000);
+    $('timeText').textContent = fmtTime(elapsed);
+  }
+  lastTick = now;
+}, 500);
+setInterval(() => { if (lv && !completed && !$('play').hidden) saveProgress(); }, 15000);
+document.addEventListener('visibilitychange', () => {
+  lastTick = performance.now();
+  if (document.hidden && lv) { if (stroke) endStroke(); saveProgress(); }
+});
+window.addEventListener('pagehide', () => { if (lv) { if (stroke) endStroke(); saveProgress(); } });
+
+// ---------------------------------------------------------------- 題目列表
+const nodes = {};
+function buildHome() {
+  const intro = $('introList'), mosaic = $('mosaic'), sizeBox = $('sizeGroups');
+  const sizeLists = {};
+  for (const l of levels) {
+    if (!l.num || sizeLists[l.group]) continue;
+    const sec = document.createElement('section');
+    sec.innerHTML = '<div class="group-head"><h2></h2><span class="count"></span></div><div class="cards"></div>';
+    sec.querySelector('h2').textContent = l.C + '×' + l.R;
+    sizeBox.appendChild(sec);
+    sizeLists[l.group] = { list: sec.querySelector('.cards'), count: sec.querySelector('.count'), all: 0, done: 0 };
+  }
+  const order = { 'cat-tl': 0, 'cat-tr': 1, 'cat-bl': 2, 'cat-br': 3 };
+  for (const l of levels) {
+    if (l.group === 'intro' || l.num) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'card';
+      b.innerHTML = '<span class="tb"><canvas class="thumb" aria-hidden="true"></canvas></span><span class="meta"><b></b><small></small><span class="status"></span></span>';
+      b.querySelector('b').textContent = nameOf(l);
+      b.querySelector('small').textContent = l.C + '×' + l.R;
+      b.addEventListener('click', () => openLevel(l.id));
+      (l.num ? sizeLists[l.group].list : intro).appendChild(b);
+      nodes[l.id] = { cv: b.querySelector('canvas'), status: b.querySelector('.status'), btn: b, name: b.querySelector('b'), grp: l.num ? sizeLists[l.group] : null };
+    }
+  }
+  const cats = catLevels().slice().sort((a, b) => order[a.id] - order[b.id]);
+  for (const l of cats) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'tile';
+    b.innerHTML = '<canvas class="thumb" aria-hidden="true"></canvas><span class="chip"></span>';
+    b.addEventListener('click', () => openLevel(l.id));
+    mosaic.appendChild(b);
+    nodes[l.id] = { cv: b.querySelector('canvas'), chip: b.querySelector('.chip'), btn: b };
+  }
+}
+function refreshHome() {
+  let catDone = 0;
+  for (const id in nodes) { const g = nodes[id] && nodes[id].grp; if (g) { g.all = 0; g.done = 0; } }
+  for (const l of levels) {
+    const n = nodes[l.id]; if (!n) continue;
+    const rec = getRec(l.id);
+    const done = !!(rec && rec.d);
+    const doing = !done && rec && rec.s && rec.s.indexOf('1') >= 0;
+    let cells = null;
+    if (done) cells = l.sol;
+    else if (doing) { cells = new Uint8Array(l.R * l.C); for (let i = 0; i < cells.length; i++) cells[i] = rec.s[i] === '1' ? 1 : 0; }
+    else cells = new Uint8Array(l.R * l.C);
+    drawPixels(n.cv, l.R, l.C, cells, Math.max(2, Math.ceil(240 / Math.max(l.R, l.C))), !done);
+    const st = done ? 'done' : doing ? 'doing' : 'todo';
+    const label = done ? '完成，最佳 ' + fmtTime(rec.b || rec.t) : doing ? '進行中 ' + fmtTime(rec.t) : '未開始';
+    if (l.group === 'cat') {
+      const names = { 'cat-tl': '左上', 'cat-tr': '右上', 'cat-bl': '左下', 'cat-br': '右下' };
+      n.chip.textContent = names[l.id] + '・' + label;
+      n.chip.dataset.s = st;
+      n.btn.setAttribute('aria-label', '貓咪 ' + names[l.id] + ' 30×30，' + label);
+      if (done) catDone++;
+    } else {
+      n.status.textContent = label;
+      n.status.dataset.s = st;
+      if (n.grp) { n.name.textContent = nameOf(l); n.grp.all++; if (done) n.grp.done++; }
+    }
+  }
+  for (const id in nodes) { const g = nodes[id] && nodes[id].grp; if (g) g.count.textContent = g.done + ' / ' + g.all; }
+  $('lvTotal').textContent = '共 ' + levels.length + ' 題';
+  $('catCount').textContent = catDone + ' / ' + catLevels().length;
+  $('mosaic').classList.toggle('complete', catDone === catLevels().length && catDone > 0);
+}
+
+// ---------------------------------------------------------------- 啟動
+readColors();
+buildHome();
+refreshHome();
+new ResizeObserver(resizeCanvas).observe($('stage'));
+window.addEventListener('resize', resizeCanvas);
+function onTheme() { readColors(); refreshHome(); req(); }
+try { window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', onTheme); } catch (e) {}
+new MutationObserver(onTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+if (document.fonts && document.fonts.load) document.fonts.load('600 14px "IBM Plex Mono"').then(() => req()).catch(() => {});
+
+// 供自動測試使用（不影響一般操作）
+window.__nono = { levels, getState: () => state, getNotes: () => notes, getLv: () => lv, lineStatus, isCompleted: () => completed, getView: () => ({ s, ox, oy, lay }) };
+})();
+</script>
+
+<!-- 回選單（只在 GitHub 版） -->
+<style>
+#ghm-b{position:fixed;left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));z-index:2147483000;font:700 34px/1 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;padding:24px 40px;border-radius:999px;background:#3d5a80;color:#fff;text-decoration:none;border:3px solid #fff;box-shadow:0 4px 16px rgba(0,0,0,.35);-webkit-tap-highlight-color:transparent}
+#ghm-b:hover,#ghm-b:focus-visible{background:#2c4566}
+</style>
+<a id="ghm-b" href="../">← 選單</a>
+<script>
+(function () {
+  var b = document.getElementById('ghm-b');
+  ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'wheel'].forEach(function (t) { b.addEventListener(t, function (e) { e.stopPropagation(); }); });
+  function onHome() { try { return (function(e){return e&&!e.hidden})(document.getElementById('home')); } catch (e) { return true; } }
+  function sync() { var v = onHome(); b.style.display = v ? '' : 'none'; document.documentElement.style.paddingTop = v ? (b.offsetHeight + 24) + 'px' : ''; }
+  sync(); setInterval(sync, 400);
+})();
+</script>
+</body></html>
