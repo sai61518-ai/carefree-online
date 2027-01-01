@@ -33,9 +33,7 @@ body.gaming #gtop{position:fixed;left:0;right:0;top:0;z-index:4;display:flex;ali
 #gtop i{display:block;width:26px;height:26px;border-radius:50%;background:#f3c95c;color:#17397c;font:700 17px/26px sans-serif;text-align:center}
 #gtop button:focus-visible{outline-offset:-3px}
 body.gaming #gf{top:calc(44px + env(safe-area-inset-top,0px));height:calc(100% - var(--nh,80px) - 44px - env(safe-area-inset-top,0px))!important}
-/* 全畫面的遊戲：收起下方選單，左上角多一個「選單」 */
-#gtop #gback{display:none}
-body.gfull #gtop #gback{display:flex}
+/* 左上角的「選單」回到遊戲選單；回島嶼的按鈕只放在選單那一頁。全畫面的遊戲會收起下方按鈕 */
 body.gfull nav{visibility:hidden}
 body.gfull #gf{height:calc(100% - 44px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))!important;box-shadow:0 60px 0 var(--gbg)}
 #ghelp{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:#0b1f3f99;padding:calc(16px + env(safe-area-inset-top,0px)) 16px calc(16px + env(safe-area-inset-bottom,0px))}
@@ -49,7 +47,7 @@ body.gfull #gf{height:calc(100% - 44px - env(safe-area-inset-top,0px) - env(safe
 document.head.append(st);
 // 全畫面的遊戲，以及遊戲底色（墊在手機最下緣）
 const FULL={"方塊對戰":"#f4e8cd","麻將消消樂":"#d9f2e3","泡泡龍":"#d6ecff","彩虹調酒師":"#fdeee6","佔地為王":"#8fcbe0","劃線攻塔":"#dff0c8","狗狗在哪":"#eafaff","疏通停車場":"#e9e6df"};
-const top=mk("div"),name=mk("b"),q=mk("button"),bk=mk("button","","選單");bk.id="gback";const hm=mk("button","","‹ 島嶼");hm.type="button";hm.setAttribute("aria-label","回到島嶼");hm.onclick=()=>{tab("h");scrollTo(0,0)};bk.type="button";bk.onclick=()=>{tab("h");tab("g")};top.id="gtop";q.type="button";q.append(mk("i","","？"),"玩法");top.append(hm,bk,name,q);document.body.append(top);
+const top=mk("div"),name=mk("b"),q=mk("button"),bk=mk("button","","‹ 選單");bk.id="gback";bk.setAttribute("aria-label","回到遊戲選單");bk.type="button";bk.onclick=()=>{tab("h");tab("g")};top.id="gtop";q.type="button";q.append(mk("i","","？"),"玩法");top.append(bk,name,q);document.body.append(top);
 
 // 數織的小範例：一列 6 格、數字「3 1」
 function demo(){const s=[1,1,1,0,1,0];return'<svg viewBox="0 0 280 44" role="img" aria-label="範例：數字 3 1，先塗 3 格，空 1 格，再塗 1 格"><text x="4" y="28">3　1</text>'+s.map((v,i)=>`<rect x="${64+i*35}" y="6" width="32" height="32" rx="3" fill="${v?"#17397c":"#fff"}" stroke="#8aa4c0"/>`+(v?"":`<path d="M${74+i*35} 16l12 12m0-12l-12 12" stroke="#a62a23" stroke-width="2.5"/>`)).join("")+"</svg>"}
