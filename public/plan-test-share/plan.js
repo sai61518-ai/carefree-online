@@ -107,8 +107,9 @@ function say(x){if(x.r!=="c")return{d:"每天",w:"每週",m:"每月",y:"每年"}
 const coming=(x,from,many)=>{const o=[];for(let i=0,d=from<x.d?x.d:from;i<14000&&o.length<many&&!(x.u&&d>x.u);i++,d=shift(d,1))if(hits(x,d))o.push(d);return o};
 const counts=()=>{const o={},d0=today_();for(let i=0;i<AHEAD;i++){const d=shift(d0,i),n=mine(d).filter(x=>!x.done).length;if(n)o[d]=n}// t：之後才到期的待辦，過了那天沒做也要算
  const t={};for(const x of list)if(x.k==="t"&&!x.r&&x.d>=d0&&!isDone(x,x.d))t[x.d]=(t[x.d]||0)+1;return{o,t,late:late().length,a:rings().map(r=>[r.at,r.l.length])}};
-// ── 手機通知 ── 每一筆的 al：0/10/60 幾分鐘前、am 當天早上八點、day 前一天晚上九點
-const early=(x,d)=>{if(x.al==="day")return+new Date(shift(d,-1)+"T21:00");if(!x.h)return x.al==="am"?+new Date(d+"T08:00"):0;return["0","10","60"].includes(x.al)?+new Date(d+"T"+x.h)-x.al*6e4:0};
+// ── 手機通知 ── 每一筆的 al：數字是幾分鐘前（最多 30 天）、am 當天早上八點、day 前一天晚上九點
+const LEAD=43200,lead=a=>/^\d{1,5}$/.test(a)&&+a<=LEAD?+a:-1;
+const early=(x,d)=>{if(x.al==="day")return+new Date(shift(d,-1)+"T21:00");if(!x.h)return x.al==="am"?+new Date(d+"T08:00"):0;return lead(x.al)<0?0:+new Date(d+"T"+x.h)-x.al*6e4};
 function rings(){const m=new Map(),now_=Date.now(),d0=today_(),put=(t,o)=>{if(t>now_-36e5)m.set(t,[...(m.get(t)||[]),o])};
  for(const x of list){if((x.k!=="e"&&x.k!=="t")||!x.al)continue;
   const l=[];if(!x.r)l.push(x.d);else{for(let i=0;i<=120&&l.length<60;i++){const d=shift(d0,i);if(hits(x,d))l.push(d)}if(!l.length)l.push(...coming(x,d0,1))}
@@ -284,29 +285,38 @@ function edit(kind,x,day){const old=x;let k=kind;const v=x?{...x}:draft||{t:"",d
   if(q.f==="m"){o.push(chips(2,[["照星期幾","w"],["照幾號","d"]],"b"));if(q.b==="w")o.push(mk("p","hd2","第幾個（可以多選）"),chips(5,[["第一",1],["第二",2],["第三",3],["第四",4],["最後",-1]],"o",true),mk("p","hd2","星期幾（可以多選）"),wk());
    else o.push(mk("p","hd2","幾號（可以多選，那個月沒有的話算最後一天）"),chips(7,Array.from({length:31},(_,i)=>[i+1,i+1,i+1+" 號"]),"a",true))}
   ru.replaceChildren(...o,pv);peek()}
+ ru.addEventListener("click",()=>tell());ru.addEventListener("change",()=>tell());
  // 結束：日期空著就是同一天。結束時間比開始早，自動當成隔天；改開始日期時，結束日期跟著移
  const len=mk("p","hd2");let autoEnd=false,from=date.value;const extra=()=>isDay(date.value)&&isDay(endD.value)?gapD(date.value,endD.value):0,ends=()=>{
   if(!endD.value||autoEnd){autoEnd=!!(isDay(date.value)&&hour.value&&endT.value&&endT.value<=hour.value);endD.value=autoEnd?shift(date.value,1):""}
-  const n=extra();len.textContent=n>0?(rep.value?"每次":"")+(n===1&&hour.value&&endT.value&&endT.value<=hour.value?"到隔天 "+endT.value+" 結束。":`共 ${n+1} 天，行事曆每一天都會顯示。`)+(bell.value?"提醒照開始的時間算。":""):"";len.hidden=!len.textContent};
+  const n=extra();len.textContent=n>0?(rep.value?"每次":"")+(n===1&&hour.value&&endT.value&&endT.value<=hour.value?"到隔天 "+endT.value+" 結束。":`共 ${n+1} 天，行事曆每一天都會顯示。`):"";len.hidden=!len.textContent};
  endD.addEventListener("change",()=>{autoEnd=false;ends()});endT.addEventListener("change",ends);hour.addEventListener("change",ends);
  date.addEventListener("change",()=>{if(!isDay(date.value))return;if(isDay(endD.value)&&isDay(from))endD.value=shift(date.value,gapD(from,endD.value));from=date.value;ends()});
  // 提醒我：有填時間和整天的選項不同
- const hint=mk("p","hd2"),bells=()=>{const was=bell.options.length?bell.value:v.al||"",l=hour.value?[["不提醒",""],["準時","0"],["10 分鐘前","10"],["1 小時前","60"],["前一天晚上 9 點","day"]]:[["不提醒",""],["當天早上 8 點","am"],["前一天晚上 9 點","day"]];
-  bell.replaceChildren(...l.map(o=>new Option(...o)));bell.value=l.some(o=>o[1]===was)?was:hour.value?"0":"am";tell()},tell=()=>{hint.textContent=bell.value&&window.notifyOn&&!window.notifyOn()?"手機通知還沒開。存好後到「百萬富翁 → 設定」按「開啟通知」，才會收到。":"";hint.hidden=!hint.textContent};
- bell.onchange=()=>{tell();ends()};hour.addEventListener("change",bells);const bellF=field("提醒我",bell);bellF.hidden=!window.notifySync;
- rep.onchange=rules;date.addEventListener("change",peek);until.addEventListener("change",peek);
+ const BL=[["不提醒",""],["準時","0"],["5 分鐘前","5"],["10 分鐘前","10"],["15 分鐘前","15"],["30 分鐘前","30"],["1 小時前","60"],["2 小時前","120"],["3 小時前","180"],["1 天前的同一時間","1440"],["前一天晚上 9 點","day"],["自己設定…","c"]];
+ const hint=mk("p","hd2"),own=mk("div","ru"),num=inp("text","45"),unit=mk("select"),al=()=>{if(bell.value!=="c")return bell.value;const n=num.value.trim().replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248));return/^\d{1,5}$/.test(n)&&+n>0&&n*unit.value<=LEAD?String(n*unit.value):"?"};
+ num.inputMode="numeric";num.maxLength=5;num.setAttribute("aria-label","提前多少");num.onfocus=()=>num.select();unit.setAttribute("aria-label","單位");for(const o of[["分鐘前","1"],["小時前","60"],["天前","1440"]])unit.append(new Option(...o));
+ {const n=lead(v.al);if(n>0){const u=[1440,60,1].find(u=>n%u===0);num.value=n/u;unit.value=u}const w=mk("div","iv");w.style.margin="0";num.style.cssText="flex:1;min-width:0;width:auto;margin:0";w.append(num,unit);own.append(w)}
+ const bells=()=>{const l=hour.value?BL:[["不提醒",""],["當天早上 8 點","am"],["前一天晚上 9 點","day"]],was=bell.options.length?bell.value:lead(v.al)>=0&&!BL.some(o=>o[1]===v.al)?"c":v.al||"";
+  bell.replaceChildren(...l.map(o=>new Option(...o)));bell.value=l.some(o=>o[1]===was)?was:hour.value?"0":"am";tell()};
+ // 直接寫出會在哪天幾點通知，不用自己算
+ function tell(){const a=al();own.hidden=bell.value!=="c"||bell.closest("[hidden]");let t="";if(a==="?")t="填一個數字，最多提前 30 天。";else if(a&&isDay(date.value)){const g=rep.value==="c"?rule(q):null,x={d:date.value,h:hour.value,al:a,r:rep.value,u:until.value,...(g?{q:g}:{})};
+   if(rep.value!=="c"||g){const w=(x.r?coming(x,[x.d,today_()].sort()[1],40):[x.d]).map(d=>early(x,d)).find(w=>w>Date.now()),z=new Date(w);t=w?(x.r?"下一次會在 ":"會在 ")+nice(iso(z))+" "+p2(z.getHours())+":"+p2(z.getMinutes())+" 通知。":"提醒的時間已經過了，不會通知。"}}
+  hint.textContent=t+(a&&window.notifyOn&&!window.notifyOn()?"手機通知還沒開。存好後到「百萬富翁 → 設定」按「開啟通知」，才會收到。":"");hint.hidden=!hint.textContent}
+ bell.onchange=()=>{tell();ends()};num.oninput=unit.onchange=tell;hour.addEventListener("change",bells);date.addEventListener("change",tell);until.addEventListener("change",tell);const bellF=field("提醒我",bell);bellF.hidden=!window.notifySync;
+ rep.onchange=()=>{rules();tell()};date.addEventListener("change",peek);until.addEventListener("change",peek);
  const lay=()=>{[...sg.children].forEach(b=>b.setAttribute("aria-pressed",b.dataset.k===k));title.placeholder=k==="n"?"標題（可不填）":k==="t"?"要做什麼":"例如：看牙醫";
   if(k==="n"){const co=mk("div","co");["黃","粉紅","藍","綠","紫","白"].forEach((n,i)=>{const b=mk("button");b.setAttribute("aria-label",n+"色便條紙");b.style.background=["#fff0a8","#ffd3dc","#cdeefb","#d6f2c4","#e6dcfa","#fffdf6"][i];b.setAttribute("aria-pressed",i===c);b.onclick=()=>{c=i;[...co.children].forEach((y,j)=>y.setAttribute("aria-pressed",j===i))};co.append(b)});
    const a=mk("label","sw"),b=mk("label","sw");a.append(ls,"做成清單，每一行可以打勾");b.append(pin,"釘選，也放在「今天」");area.replaceChildren(field("標題",title),field("內容",text),co,a,b)}
-  else{const w=mk("div","tw"),z=mk("div","tw"),e=mk("div","tw");w.append(dateF,hourF);e.append(field("結束日期（可不填）",endD),field("結束時間（可不填）",endT));e.hidden=k!=="e";z.append(field("重複",rep),untilF);area.replaceChildren(field("名稱",title),w,e,...(k==="e"?[len]:[]),z,ru,bellF,hint,field("備註（可不填）",note));rules();bells();ends()}};
+  else{const w=mk("div","tw"),z=mk("div","tw"),e=mk("div","tw");w.append(dateF,hourF);e.append(field("結束日期（可不填）",endD),field("結束時間（可不填）",endT));e.hidden=k!=="e";z.append(field("重複",rep),untilF);area.replaceChildren(field("名稱",title),w,e,...(k==="e"?[len]:[]),z,ru,bellF,own,hint,field("備註（可不填）",note));rules();bells();ends()}};
  for(const n of x?(x.k==="n"?[]:["e","t"]):["e","t","n"]){const b=mk("button","",names[n]);b.dataset.k=n;b.onclick=()=>{k=n;lay()};sg.append(b)}
  if(sg.children.length)f.append(sg);f.append(area,err,en);
  if(x){const rm=mk("button","rm","刪除");rm.onclick=()=>{if(rm.textContent==="刪除"){rm.textContent=x.r?"全部刪除？":"確定刪除";return}gone=true;list=list.filter(y=>y.id!==x.id);d.close();persist()};en.append(rm)}
  no.onclick=()=>{gone=true;d.close()};en.append(no,yes);
- const read=()=>k==="n"?{k,t:title.value.trim(),x:text.value.replace(/\s+$/,""),c,l:ls.checked?1:0,p:pin.checked?1:0,u:Date.now()}:{k,t:title.value.trim(),d:date.value,h:hour.value,r:rep.value,u:rep.value?until.value:"",n:note.value.trim(),al:bell.value,...(k==="e"?{y:extra(),z:endT.value}:{}),...(rep.value==="c"?{q:rule(q)||q}:{})};
+ const read=()=>k==="n"?{k,t:title.value.trim(),x:text.value.replace(/\s+$/,""),c,l:ls.checked?1:0,p:pin.checked?1:0,u:Date.now()}:{k,t:title.value.trim(),d:date.value,h:hour.value,r:rep.value,u:rep.value?until.value:"",n:note.value.trim(),al:al(),...(k==="e"?{y:extra(),z:endT.value}:{}),...(rep.value==="c"?{q:rule(q)||q}:{})};
  d.left=()=>{if(gone||old)return;const r=read();if(r.t||r.x||r.n)draft=r};
  function save(){const r=read(),say=(t,e)=>{err.textContent=t;e.focus();err.scrollIntoView({block:"nearest"})};
-  if(k==="n"){if(!r.t&&!r.x.trim())return say("還沒寫內容。",text)}else{if(!r.t)return say("還沒寫名稱。",title);if(!isDay(r.d))return say("還沒選日期。",date);if(r.u&&r.u<r.d)return say("「重複到」的日期比開始早。",until);
+  if(k==="n"){if(!r.t&&!r.x.trim())return say("還沒寫內容。",text)}else{if(!r.t)return say("還沒寫名稱。",title);if(!isDay(r.d))return say("還沒選日期。",date);if(r.al==="?")return say("還沒填好提前多久，最多 30 天。",num);if(r.u&&r.u<r.d)return say("「重複到」的日期比開始早。",until);
    if(k==="e"){if(r.y<0)return say("結束日期比開始早。",endD);if(r.y>SPAN)return say("一個行程最多一年，請檢查結束日期。",endD);if(!r.y&&r.h&&r.z&&r.z<=r.h)return say("結束時間要比開始晚。如果是隔天，請改結束日期。",endT);
     if(r.r&&r.y){const l=coming({...r,q:rule(r.q)},r.d,14);if(l.some((d,i)=>i&&gapD(l[i-1],d)<r.y))return say("每次跨的天數比重複的間隔還長，會疊在一起。",endD)}}if(r.r==="c"){if(!rule(r.q))return say("重複的規則還沒選好，至少各點一個。",rep);if(!coming(r,r.d,1).length)return say("這段期間沒有符合的日子。",until)}}
   // 改了日期或重複方式，打過的勾就不算了；清單只留還在的那幾行
