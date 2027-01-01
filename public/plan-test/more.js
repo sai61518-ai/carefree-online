@@ -4,7 +4,7 @@
 // 只拿得到自己的遊戲進度；存檔時傳訊息出來，由這裡代存。
 const SITE="https://rhuilin.github.io/games/",MAX=1500000;
 // 名稱、檔案、朋友網站的資料夾、這款遊戲原本用的存檔名稱開頭
-const LIST=[["五子棋","g-gomoku.html"],["象棋大小盤","g-xiangqi.html"],["跳棋","g-tiaoqi.html"],["方塊對戰","g-fangkuai.html"],["麻將消消樂","g-majiang.html"],["泡泡龍","g-paopao.html"],["倒液體","g-daoshui.html"],["佔地為王","g-landking.html"],["劃線攻塔","g-gongta.html"],["上班偷打怪","g-tower.txt","office-monster-hunt/",["td_","td-"]],["小小魔劍士","g-swordsman.txt","little-mage-swordsman/",["idleRogue"]],["毛線織圖","g-wool.txt","yarn-weave/",["wool."]],["台灣大富翁","g-monopoly.txt","taiwan-monopoly/",["twrich_"]],["數織","g-nonogram.txt","nonogram/",["nonogram:"]],["曙光戰棋","g-tactics.txt","dawn-tactics/",["dawn-tactics"]]];
+const LIST=[["五子棋","g-gomoku.html"],["象棋大小盤","g-xiangqi.html"],["跳棋","g-tiaoqi.html"],["方塊對戰","g-fangkuai.html"],["麻將消消樂","g-majiang.html"],["泡泡龍","g-paopao.html"],["彩虹調酒師","g-daoshui.html"],["佔地為王","g-landking.html"],["劃線攻塔","g-gongta.html"],["上班偷打怪","g-tower.txt","office-monster-hunt/",["td_","td-"]],["小小魔劍士","g-swordsman.txt","little-mage-swordsman/",["idleRogue"]],["毛線織圖","g-wool.txt","yarn-weave/",["wool."]],["台灣大富翁","g-monopoly.txt","taiwan-monopoly/",["twrich_"]],["數織","g-nonogram.txt","nonogram/",["nonogram:"]],["曙光戰棋","g-tactics.txt","dawn-tactics/",["dawn-tactics"]]];
 const fr=$("gf"),bar=$("gb");let turn=0,now="";
 const pass=new Map(); // 通行碼 → 遊戲；每次開啟都換新的
 const clear=()=>{turn++;now="";fr.removeAttribute("src");fr.removeAttribute("sandbox");fr.removeAttribute("allow");fr.style.background=""};
