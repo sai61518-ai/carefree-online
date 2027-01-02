@@ -35,7 +35,10 @@ const DATA=[
  ["2027/1/2","⏰ 手機通知","繳信用卡和行程時間到，手機會提醒"],
  ["2027/1/2","🌤️ 心情小語","每天一句話，也記下今天的心情"],
  ["2027/1/2","🚗 汽車","加油自動算油耗，養車花費一起看"],
- ["2027/1/2","🍹 彩虹調酒師","倒液體換了新名字"]]]
+ ["2027/1/2","🍹 彩虹調酒師","倒液體換了新名字"]]],
+["🍀 日常",[
+ ["2027/1/2","🧳 跨日行程","出國幾天、過夜都能記，提醒時間也能自己填"],
+ ["2027/1/2","📱 固定直向","手機轉橫時不會亂掉"]]]
 ];
 const css=el("style",`
 #story{position:fixed;left:0;right:0;top:0;bottom:var(--sh,80px);z-index:4;overflow:auto;overscroll-behavior:contain;background:linear-gradient(#a9d8fb,#d9f0ff 45%,#fbeedd);padding:calc(env(safe-area-inset-top,0px) + 12px) 16px 20px}
@@ -44,7 +47,7 @@ const css=el("style",`
 #story h2{margin:0;text-align:center;color:var(--red);font-size:26px;letter-spacing:.3em;text-indent:.3em}
 #story .back{min-height:44px;padding:0 6px;border-radius:12px}
 #story .sub{text-align:center;color:var(--mut);font-size:14px;margin:2px 0 12px}
-#story .eras{display:flex;gap:6px;margin-bottom:12px;overflow-x:auto}
+#story .eras{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
 #story .eras button{flex:1 0 74px;min-height:44px;padding:0 4px;border-radius:12px;white-space:nowrap;font-size:15px}
 #story .eras button[aria-pressed=true]{background:#1f4c9a;border-color:#1f4c9a;color:#fff}
 #story .card{background:var(--card);border:1px solid var(--line);border-top:3px solid var(--gold);border-radius:14px;padding:16px 16px 4px 18px}
