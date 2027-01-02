@@ -43,6 +43,14 @@ canvas{display:block}
 #pad button.go svg{width:38px!important;height:38px!important}
 #pad button svg{width:32px;height:32px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 #pad button.go{background:var(--red);color:#fff;box-shadow:none}
+/* 按鈕排法：k1 旋轉在上較大、k2 旋轉在上而到底較大；沒有就是原本的到底在上 */
+.k1 #pad [data-k=t]{grid-area:1/3/3/4}.k1 #pad [data-k=h]{grid-area:3/3}.k1 #pad button.go svg{width:34px!important;height:34px!important}
+.k2 #pad [data-k=t]{grid-area:1/3;flex-direction:row;gap:6px}.k2 #pad button.go svg{width:26px!important;height:26px!important}.k2 #pad [data-k=h]{grid-area:2/3/4/4;flex-direction:column;gap:0}.k2 #pad [data-k=h] svg{width:38px;height:38px}
+#keys{position:fixed;inset:0;z-index:10;background:#0009;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:16px}
+#keys>div{background:#fffdf5;border-radius:14px;padding:14px;width:100%;max-width:380px;display:grid;gap:10px}#keys b{font-size:18px}
+#keys .op{display:flex;align-items:center;gap:12px;min-height:84px;padding:8px 12px;background:#f4e8cd;text-align:left;box-shadow:inset 0 0 0 1px #43200a2e}
+#keys .op[aria-pressed=true]{background:#fbe39a;box-shadow:inset 0 0 0 3px var(--red)}#keys .op span{flex:1}
+#keys i{font-style:normal;flex:none;width:72px;height:68px;display:grid;gap:4px;font-size:13px;line-height:1}#keys i u{text-decoration:none;display:grid;place-items:center;border-radius:6px;background:#fffdf5;box-shadow:inset 0 0 0 1px #43200a55}#keys i u.t{background:var(--red);color:#fff;box-shadow:none}
 #pad button:active{background:var(--gold);color:var(--ink)}
 #netbox{margin-bottom:10px}#below #netbox{margin:14px 0 0}
 .how{margin-top:16px;font-size:14px;line-height:1.7}.how summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:pointer}
@@ -52,10 +60,10 @@ body.play .top,body.play .tabs,body.play .how,body.in .how,body.in h1{display:no
 /* 玩的時候畫面固定不滑動；認輸、離開收在上面的按鈕裡 */
 html:has(body.play){height:100%;overflow:hidden;overscroll-behavior:none}
 body.play{position:fixed;inset:0;overflow:hidden}
-#shut{display:none}
+#shut,#kb2{display:none}
 body.play #below{display:none}
 body.play #below.open{position:fixed;inset:0;z-index:9;background:#0009;display:flex;flex-direction:column;justify-content:center;gap:10px;padding:16px}
-body.play #below.open #netbox{margin:0}body.play #below.open #shut{display:block}
+body.play #below.open #netbox{margin:0}body.play #below.open #shut,body.play #below.open #kb2{display:block}
 </style>
 <script src="net-config.js"></script>
 <script src="net.js"></script>
@@ -67,7 +75,7 @@ body.play #below.open #netbox{margin:0}body.play #below.open #shut{display:block
 <div class="tabs"><button type="button" id="t1" aria-pressed="true">單人練習</button><button type="button" id="t2" aria-pressed="false">連線對戰</button></div>
 <div id="above"><div id="netbox" hidden></div></div>
 <div id="game">
-<div id="line"><span id="tx" role="status"></span><button type="button" id="room" hidden></button><button type="button" id="ps">暫停</button><button type="button" id="snd"></button></div>
+<div id="line"><span id="tx" role="status"></span><button type="button" id="room" hidden></button><button type="button" id="kb">按鈕</button><button type="button" id="ps">暫停</button><button type="button" id="snd"></button></div>
 <div id="area">
 <div id="wrap"><canvas id="cv" aria-label="你的盤面"></canvas><div id="ov"><b id="oh"></b><span id="os"></span><button type="button" id="og"></button></div></div>
 <div id="side">
@@ -85,7 +93,7 @@ body.play #below.open #netbox{margin:0}body.play #below.open #shut{display:block
 <button type="button" data-k="r"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>右</button>
 </div>
 </div>
-<div id="below"><button type="button" id="shut">回到遊戲</button></div>
+<div id="below"><button type="button" id="kb2">換按鈕排法</button><button type="button" id="shut">回到遊戲</button></div>
 <details class="how"><summary>規則和操作</summary><ul>
 <li>排滿一整行就會消掉，方塊疊到頂就輸了。</li>
 <li>連線對戰一次消 2、3、4 行，會送 1、2、4 行灰色方塊給對手。連續消行從第 3 次起，每次再多送 1 行。</li>
@@ -93,6 +101,7 @@ body.play #below.open #netbox{margin:0}body.play #below.open #shut{display:block
 <li>除了按鈕，也可以在盤面上點一下旋轉、左右滑移動、往下快滑直接落到底。</li>
 <li>用電腦玩：方向鍵移動，上鍵旋轉，空白鍵到底，C 鍵保留。</li>
 </ul></details>
+<div id="keys" role="dialog" aria-label="按鈕排法" hidden><div><b>按鈕排法</b><div id="kl" style="display:grid;gap:8px"></div><button type="button" id="kok">好了</button></div></div>
 </main>
 <script>
 const $=id=>document.getElementById(id),W=10,H=22,HID=2; // 上面兩行看不到
@@ -101,7 +110,7 @@ const COL=['','#4fb3bf','#f0c35a','#9a6fc0','#7fb350','#dd5139','#4c7fc4','#e98b
 const BASE=[null,[4,[0,1],[1,1],[2,1],[3,1]],[2,[0,0],[1,0],[0,1],[1,1]],[3,[1,0],[0,1],[1,1],[2,1]],[3,[1,0],[2,0],[0,1],[1,1]],[3,[0,0],[1,0],[1,1],[2,1]],[3,[0,0],[0,1],[1,1],[2,1]],[3,[2,0],[0,1],[1,1],[2,1]]];
 const SHAPE=BASE.map(s=>{if(!s)return null;const[n,...c]=s,r=[c];for(let i=0;i<3;i++)r.push(r[i].map(([x,y])=>[n-1-y,x]));return r});
 const KICK=[[0,0],[-1,0],[1,0],[0,-1],[-1,-1],[1,-1],[-2,0],[2,0],[0,-2]];
-let cfg={sound:true,best:0,w:0,l:0,last:0};
+let cfg={sound:true,best:0,w:0,l:0,last:0,keys:0};
 try{cfg={...cfg,...JSON.parse(localStorage.getItem('fangkuai-v1')||'{}')}}catch(e){}
 const save=()=>{try{localStorage.setItem('fangkuai-v1',JSON.stringify(cfg))}catch(e){}};
 let mode='solo',g=null,NU=null,foe=null,cell=20,small=8;
@@ -207,6 +216,7 @@ function status(){
  else{t=NU?NU.status():'';if(!t&&g.over)t='這局結束';else if(!t)t=g.gone?'對手離開畫面，20 秒沒回來就算你贏':'對戰中'}
  $('tx').textContent=t;$('ps').hidden=mode==='net'||!g.on;$('ps').textContent=paused?'繼續':'暫停';
  $('room').hidden=!(mode==='net'&&NU&&NU.full());$('room').textContent=g.over?'離開':'認輸／離開';
+ $('kb').hidden=mode==='net';
  $('snd').textContent=cfg.sound?'音效開':'音效關'}
 // 蓋在盤面上的字：開始、倒數、暫停、結果
 function cover(){
@@ -234,6 +244,15 @@ $('shut').onclick=()=>$('below').classList.remove('open');
 $('below').onclick=e=>{if(e.target===$('below'))$('shut').click()};
 document.addEventListener('touchmove',e=>{if(document.body.classList.contains('play')&&e.cancelable)e.preventDefault()},{passive:false});
 if(window.parent!==window)document.body.classList.add('in'); // 在忘憂園裡，上面已經有遊戲名稱和「？玩法」
+
+// 按鈕排法：每個人自己選，跟音效一起存在這支手機。[名稱, 上面的鍵, 上面占幾份高, 下面占幾份高]
+const KEYS=[['到底在上，旋轉大顆','h',44,68],['旋轉在上，旋轉大顆','t',62,50],['旋轉在上，到底大顆','t',44,68]];
+function keys(i){if(!KEYS[i])i=0;cfg.keys=i;document.documentElement.classList.toggle('k1',i===1);document.documentElement.classList.toggle('k2',i===2);[...$('kl').children].forEach((b,j)=>b.setAttribute('aria-pressed',j===i));if(g)fit()}
+KEYS.forEach(([n,top,a,b],i)=>{const o=document.createElement('button');o.type='button';o.className='op';const cell=k=>`<u class="${k}">${k==='t'?'旋轉':'到底'}</u>`;o.innerHTML=`<i style="grid-template-rows:${a}fr ${b}fr">${cell(top)}${cell(top==='t'?'h':'t')}</i><span>${n}</span>`;o.onclick=()=>{keys(i);save()};$('kl').append(o)});
+keys(cfg.keys);
+function pickKeys(){if(mode==='solo'&&g.on&&!paused){paused=true;status();cover()}hold={};$('below').classList.remove('open');$('keys').hidden=false}
+$('kb').onclick=$('kb2').onclick=pickKeys;$('kok').onclick=()=>{$('keys').hidden=true};
+$('keys').onclick=e=>{if(e.target===$('keys'))$('keys').hidden=true};
 
 /* ---------- 單人 ---------- */
 function solo(){g=fresh(1+Math.floor(Math.random()*2147483646));g.on=true;g.count=0;paused=false;spawn();screen();scrollTo(0,0)}
